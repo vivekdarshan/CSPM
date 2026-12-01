@@ -19,7 +19,7 @@ export function SignUp() {
             Create an account
           </CardTitle>
           <CardDescription>
-            Enter your email and password to create an account. <br />
+            This also creates your organisation. You'll be its owner. <br />
             Already have an account?{' '}
             <Link
               to='/sign-in'

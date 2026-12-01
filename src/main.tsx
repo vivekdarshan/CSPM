@@ -80,6 +80,13 @@ const router = createRouter({
   defaultPreloadStaleTime: 0,
 })
 
+// Never show one person's or organisation's cached data to another
+useAuthStore.subscribe(({ auth: { user } }, { auth: { user: before } }) => {
+  if (user?.id !== before?.id || user?.tenantId !== before?.tenantId) {
+    queryClient.clear()
+  }
+})
+
 // Register the router instance for type safety
 declare module '@tanstack/react-router' {
   interface Register {

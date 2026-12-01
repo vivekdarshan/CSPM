@@ -27,7 +27,7 @@ pnpm install
 pnpm dev
 ```
 
-The app runs in **demo mode** by default: sign in with any email and a password of 7+ characters. All data comes from `src/lib/api/mock/data.ts`.
+The app runs in **demo mode** by default: sign in with any email and password. All data comes from `src/lib/api/mock/data.ts`.
 
 ## Project layout
 
@@ -47,24 +47,33 @@ The app runs in **demo mode** by default: sign in with any email and a password 
 | `public/aws/`              | CloudFormation template for the read-only IAM role                                  |
 | `src/routes/`              | File-based routes (TanStack Router)                                                 |
 
-### Connecting a real backend
+### Using the real API
 
-Every screen reads data through `src/lib/api/cspm-api.ts`. Set these in `.env` to switch from mock data to an API:
+Start the database, API and worker (see `../CSPM-database` and `../CSPM-api`). Then create `.env` and restart `pnpm dev`:
 
 ```bash
 VITE_USE_MOCK_API=false
-VITE_API_URL=https://api.example.com
+VITE_API_URL=http://localhost:8000/api/v1
 ```
+
+To go back to the demo, set `VITE_USE_MOCK_API=true`.
+
+- **Types:** `src/lib/api/schema.d.ts` is generated from the API's OpenAPI file. Don't edit it. After an API change, run `pnpm api:types`.
+- **Sign-in:** the access token is only kept in memory. After a reload, an HttpOnly cookie is used to get a new one.
+- **Roles:** the screens hide actions your role can't use. The API enforces permissions on every request.
+- **Demo only:** automatic fixes, and alert rules and channels. The API doesn't support them yet, so they're hidden when you use it.
 
 ## Connecting AWS
 
 The connect wizard (Cloud accounts → Connect account) has the customer create a read-only IAM role that Vigil assumes with an external ID:
 
-- **Template:** `public/aws/vigil-read-only-role.yaml` creates the role with the AWS-managed `SecurityAudit` and `ViewOnlyAccess` policies. No write permissions.
-- **External ID:** issued per connection by `getAwsOnboardingSetup()`. A real backend must generate and store it server-side.
+- **Template:** the API generates it from its list of read-only actions, with no AWS-managed policies. `public/aws/vigil-read-only-role.yaml` is the demo's copy. `python -m scripts.export_openapi` in `CSPM-api` updates it.
+- **External ID:** the API creates and stores a unique one for each connection.
 - **Demo mode:** the trusted account is `111122223333` (the AWS documentation example). Any role ARN in the same account as the entered account ID passes; the Shared Services account always fails so the error state can be seen.
 
-## Automatic fixes
+## Automatic fixes (demo only)
+
+The real API has read-only access and doesn't ask for the role below.
 
 Fixing is opt-in per account and kept separate from scanning:
 

@@ -8,8 +8,6 @@ import {
   ArrowLeft,
   ArrowRight,
   CheckCircle2,
-  Globe,
-  Lock,
 } from 'lucide-react'
 import { cspmQueries } from '@/lib/api/queries'
 import { resourceTypeMeta } from '@/lib/assets'
@@ -27,6 +25,7 @@ import {
 import { Skeleton } from '@/components/ui/skeleton'
 import { CopyButton } from '@/components/cspm/copy-button'
 import { EmptyState } from '@/components/cspm/empty-state'
+import { ExposureBadge } from '@/components/cspm/exposure-badge'
 import { SeverityBadge } from '@/components/cspm/severity-badge'
 import { StatusBadge } from '@/components/cspm/status-badge'
 import { AppHeader } from '@/components/layout/app-header'
@@ -101,18 +100,7 @@ export function AssetDetails({ assetId }: { assetId: string }) {
                 <h1 className='truncate text-2xl font-bold tracking-tight'>
                   {a.name}
                 </h1>
-                {a.publiclyExposed ? (
-                  <Badge
-                    variant='outline'
-                    className='border-severity-high/40 text-severity-high-ink'
-                  >
-                    <Globe /> Public
-                  </Badge>
-                ) : (
-                  <Badge variant='outline' className='text-muted-foreground'>
-                    <Lock /> Private
-                  </Badge>
-                )}
+                <ExposureBadge asset={a} />
               </div>
               <p className='text-muted-foreground text-sm'>
                 {meta.label} ·{' '}

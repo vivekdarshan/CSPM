@@ -5,6 +5,7 @@ import { Link, useNavigate } from '@tanstack/react-router'
 import { APP_CONFIG } from '@/config/app'
 import { type CloudAccount, type ConnectionStatus } from '@/types/cspm'
 import { AlertTriangle, ChevronRight, Cloud, Plus, Search } from 'lucide-react'
+import { useCan } from '@/stores/auth-store'
 import { cspmQueries } from '@/lib/api/queries'
 import { ENVIRONMENT_LABELS } from '@/lib/aws'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
@@ -42,6 +43,7 @@ const lastScanLabel = (a: CloudAccount) =>
     : 'Never'
 
 export function Accounts() {
+  const canManage = useCan('accounts:manage')
   const accounts = useQuery(cspmQueries.accounts())
   const [search, setSearch] = useState('')
   const [status, setStatus] = useState<StatusFilter>('all')
@@ -66,11 +68,13 @@ export function Accounts() {
           title='Cloud accounts'
           description={`Accounts ${APP_CONFIG.name} scans with read-only access.`}
           actions={
-            <Button asChild>
-              <Link to='/accounts/connect'>
-                <Plus /> Connect account
-              </Link>
-            </Button>
+            canManage && (
+              <Button asChild>
+                <Link to='/accounts/connect'>
+                  <Plus /> Connect account
+                </Link>
+              </Button>
+            )
           }
         />
 
@@ -131,11 +135,13 @@ export function Accounts() {
             title='Connect your first cloud account'
             description={`${APP_CONFIG.name} needs read-only access to scan for misconfigurations. Setup takes about five minutes.`}
             action={
-              <Button asChild>
-                <Link to='/accounts/connect'>
-                  <Plus /> Connect AWS account
-                </Link>
-              </Button>
+              canManage && (
+                <Button asChild>
+                  <Link to='/accounts/connect'>
+                    <Plus /> Connect AWS account
+                  </Link>
+                </Button>
+              )
             }
           />
         ) : (

@@ -26,11 +26,16 @@ export function TopRisks({ findings, accounts, limit = 6 }: TopRisksProps) {
     .slice(0, limit)
 
   if (top.length === 0) {
+    const scanned = accounts.some((a) => a.lastScanAt)
     return (
       <EmptyState
         icon={ShieldCheck}
-        title='No open findings'
-        description='Nice work. New issues will show up here after the next scan.'
+        title={scanned ? 'No open findings' : 'Nothing scanned yet'}
+        description={
+          scanned
+            ? 'New issues will show up here after the next scan.'
+            : 'Connect an account and run a scan to see its risks.'
+        }
         className='py-10'
       />
     )

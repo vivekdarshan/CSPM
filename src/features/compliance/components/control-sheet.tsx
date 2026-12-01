@@ -90,7 +90,9 @@ export function ControlSheet({
                 {section?.title} ·{' '}
                 {control.assessment === 'manual'
                   ? 'Manual check'
-                  : `Checked automatically by ${APP_CONFIG.name}`}
+                  : control.status === 'not_assessed'
+                    ? 'Not assessed'
+                    : `Checked automatically by ${APP_CONFIG.name}`}
               </SheetDescription>
             </SheetHeader>
 
@@ -109,6 +111,15 @@ export function ControlSheet({
                     counted in the pass rate.
                   </p>
                 </div>
+              )}
+
+              {control.status === 'not_assessed' && (
+                <p className='bg-muted/40 rounded-lg border p-4 text-sm'>
+                  This hasn't been assessed, so it doesn't count as a pass.
+                  Either {APP_CONFIG.name} has no check for it yet, or an
+                  account hasn't been scanned or couldn't be fully read. Check
+                  it yourself for now.
+                </p>
               )}
 
               {control.status === 'pass' && (

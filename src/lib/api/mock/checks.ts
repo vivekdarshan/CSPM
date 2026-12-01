@@ -32,7 +32,7 @@ export function passingChecks(
       id: 'permissions',
       label: 'Read-only permissions',
       status: 'pass',
-      detail: 'SecurityAudit and ViewOnlyAccess are attached.',
+      detail: 'Every service can be read, using read-only actions only.',
     },
     {
       id: 'regions',

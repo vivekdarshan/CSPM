@@ -11,7 +11,12 @@ import {
 import { SUPPRESSION_REASONS } from '@/lib/findings'
 
 function describe(e: FindingEvent): { icon: React.ElementType; text: string } {
-  if (e.type === 'detected') return { icon: Radar, text: 'Detected by scan' }
+  if (e.type === 'detected') {
+    return {
+      icon: Radar,
+      text: e.note ? 'Reopened by scan' : 'Detected by scan',
+    }
+  }
   if (e.type === 'resolved_by_scan')
     return { icon: CheckCircle2, text: 'Resolved: scan confirmed the fix' }
   switch (e.status) {
@@ -24,6 +29,8 @@ function describe(e: FindingEvent): { icon: React.ElementType; text: string } {
       }
     case 'open':
       return { icon: RotateCcw, text: `${e.by} reopened it` }
+    case 'resolved':
+      return { icon: CircleDot, text: 'Closed without confirming a fix' }
     default:
       return { icon: CircleDot, text: `${e.by} changed the status` }
   }

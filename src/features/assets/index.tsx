@@ -4,6 +4,7 @@ import { useQuery } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
 import { type Severity } from '@/types/cspm'
 import { AlertTriangle, Boxes, Plus } from 'lucide-react'
+import { useCan } from '@/stores/auth-store'
 import { cspmQueries } from '@/lib/api/queries'
 import { SEVERITY_ORDER } from '@/lib/severity'
 import { Button } from '@/components/ui/button'
@@ -19,6 +20,7 @@ import { type AssetRow } from './types'
 const isOpen = (status: string) => status === 'open' || status === 'in_progress'
 
 export function Assets() {
+  const canManage = useCan('accounts:manage')
   const assets = useQuery(cspmQueries.assets())
   const accounts = useQuery(cspmQueries.accounts())
   const findings = useQuery(cspmQueries.findings())
@@ -101,11 +103,13 @@ export function Assets() {
             title='No assets yet'
             description='Connect an account and run a scan to build your inventory.'
             action={
-              <Button asChild>
-                <Link to='/accounts/connect'>
-                  <Plus /> Connect account
-                </Link>
-              </Button>
+              canManage && (
+                <Button asChild>
+                  <Link to='/accounts/connect'>
+                    <Plus /> Connect account
+                  </Link>
+                </Button>
+              )
             }
           />
         ) : (

@@ -2,11 +2,7 @@ import { type UseFormReturn } from 'react-hook-form'
 import { APP_CONFIG } from '@/config/app'
 import { type AwsOnboardingSetup } from '@/types/cspm'
 import { Download, ExternalLink, ShieldCheck } from 'lucide-react'
-import {
-  AWS_READ_ONLY_POLICIES,
-  CLOUDFORMATION_CONSOLE_URL,
-  buildTrustPolicy,
-} from '@/lib/aws'
+import { CLOUDFORMATION_CONSOLE_URL, buildTrustPolicy } from '@/lib/aws'
 import { Button } from '@/components/ui/button'
 import {
   FormControl,
@@ -54,9 +50,10 @@ export function AccessStep({ form, setup }: AccessStepProps) {
         <p>
           Create an IAM role in account{' '}
           <span className='font-mono font-medium'>{accountId}</span> that{' '}
-          {APP_CONFIG.name} can assume. It uses AWS-managed read-only policies,
-          so {APP_CONFIG.name} can read configuration but can't change anything.
-          The external ID stops anyone else from using the role.
+          {APP_CONFIG.name} can assume. It only allows the read actions the
+          checks need. It can't change anything or read your files or databases.
+          The external ID is unique to this connection and stops anyone else
+          from using the role through {APP_CONFIG.name}.
         </p>
       </div>
 
@@ -135,18 +132,20 @@ export function AccessStep({ form, setup }: AccessStepProps) {
               </div>
             </Step>
             <Step n={2}>
-              <p>Attach these AWS-managed policies:</p>
-              <ul className='space-y-1'>
-                {AWS_READ_ONLY_POLICIES.map((p) => (
-                  <li key={p.name}>
-                    <span className='font-mono font-medium'>{p.name}</span>
-                    <span className='text-muted-foreground'>
-                      {' '}
-                      — {p.purpose}
-                    </span>
-                  </li>
-                ))}
-              </ul>
+              <p>
+                Don't attach any AWS-managed policies. After you create the
+                role, add this as an inline policy:
+              </p>
+              <div className='relative'>
+                <pre className='bg-muted/50 max-h-56 overflow-auto rounded-md border p-3 pe-10 font-mono text-xs'>
+                  {setup.permissionsPolicy}
+                </pre>
+                <CopyButton
+                  value={setup.permissionsPolicy}
+                  label='Permissions policy'
+                  className='absolute end-1.5 top-1.5'
+                />
+              </div>
             </Step>
             <Step n={3}>
               <p>

@@ -1,6 +1,12 @@
 import { format, formatDistanceStrict } from 'date-fns'
 import { type ScanRun, type ScanStatus } from '@/types/cspm'
-import { CheckCircle2, Loader2, XCircle } from 'lucide-react'
+import {
+  AlertTriangle,
+  CheckCircle2,
+  Clock,
+  Loader2,
+  XCircle,
+} from 'lucide-react'
 import { cn } from '@/lib/utils'
 import {
   Table,
@@ -15,6 +21,11 @@ const SCAN_STATUS: Record<
   ScanStatus,
   { label: string; icon: React.ElementType; className: string }
 > = {
+  queued: {
+    label: 'Queued',
+    icon: Clock,
+    className: 'text-muted-foreground',
+  },
   running: {
     label: 'Running',
     icon: Loader2,
@@ -24,6 +35,11 @@ const SCAN_STATUS: Record<
     label: 'Succeeded',
     icon: CheckCircle2,
     className: 'text-success',
+  },
+  partial: {
+    label: 'Partly complete',
+    icon: AlertTriangle,
+    className: 'text-severity-medium-ink',
   },
   failed: { label: 'Failed', icon: XCircle, className: 'text-destructive' },
 }

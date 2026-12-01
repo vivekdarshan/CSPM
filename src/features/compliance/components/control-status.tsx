@@ -1,5 +1,10 @@
 import { type ControlStatus } from '@/types/cspm'
-import { CheckCircle2, ClipboardList, XCircle } from 'lucide-react'
+import {
+  CheckCircle2,
+  CircleDashed,
+  ClipboardList,
+  XCircle,
+} from 'lucide-react'
 import { CONTROL_STATUS_LABELS } from '@/lib/compliance'
 import { cn } from '@/lib/utils'
 
@@ -18,6 +23,10 @@ const META: Record<
   manual: {
     icon: ClipboardList,
     className: 'border-border bg-muted text-muted-foreground',
+  },
+  not_assessed: {
+    icon: CircleDashed,
+    className: 'text-muted-foreground border-dashed',
   },
 }
 
@@ -54,11 +63,11 @@ export function PassBar({
   className?: string
 }) {
   const total = pass + fail
-  const pct = total ? (pass / total) * 100 : 100
+  const pct = total ? (pass / total) * 100 : 0
   return (
     <div
       role='img'
-      aria-label={`${pass} of ${total} automated controls passing`}
+      aria-label={`${pass} of ${total} assessed controls passing`}
       className={cn('bg-muted h-2 overflow-hidden rounded-full', className)}
     >
       <div

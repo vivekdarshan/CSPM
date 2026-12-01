@@ -122,8 +122,8 @@ export function AssetsTable({ data }: { data: AssetRow[] }) {
         .sort()
         .map((r) => ({ value: r, label: r })),
       exposure: [
-        { value: 'public', label: 'Public' },
-        { value: 'private', label: 'Private' },
+        { value: 'public', label: 'Public or likely public' },
+        { value: 'private', label: 'Not known to be public' },
       ],
       risk: RISK_OPTIONS,
     }

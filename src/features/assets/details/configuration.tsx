@@ -27,10 +27,20 @@ const KEY_ROTATION_DAYS = 90
 const OPEN_TO_WORLD = ['0.0.0.0/0', '::/0']
 const WEB_PORTS = ['80', '443']
 
-const yesNo = (v: boolean) => (v ? 'Yes' : 'No')
-const onOff = (v: boolean) => (v ? 'Enabled' : 'Disabled')
+const UNKNOWN = "Couldn't be read"
+/** null means unknown, so it must not look like "No" or raise a risk */
+const yesNo = (v: boolean | null) => (v === null ? UNKNOWN : v ? 'Yes' : 'No')
+const onOff = (v: boolean | null) =>
+  v === null ? UNKNOWN : v ? 'Enabled' : 'Disabled'
 const ago = (iso: string | null) =>
   iso ? formatDistanceToNow(new Date(iso), { addSuffix: true }) : 'Never'
+
+const MANAGEMENT_EVENTS = {
+  all: 'Read and write',
+  read_only: 'Read only',
+  write_only: 'Write only',
+  none: 'None',
+}
 
 const isRiskyRule = (r: SecurityGroupRule) =>
   OPEN_TO_WORLD.includes(r.source) && !WEB_PORTS.includes(r.ports)
@@ -50,18 +60,21 @@ function describe(c: AssetConfiguration): Row[] {
         {
           label: 'Public IP',
           value: c.publicIp ?? 'None',
-          risk: c.publicIp ? 'Reachable from the internet' : undefined,
+          risk: c.publicIp
+            ? 'Reachable if its network rules allow it'
+            : undefined,
         },
-        { label: 'Private IP', value: c.privateIp },
+        { label: 'Private IP', value: c.privateIp ?? 'None' },
         {
           label: 'IMDSv2 required',
           value: yesNo(c.imdsV2Required),
-          risk: c.imdsV2Required
-            ? undefined
-            : 'IMDSv1 lets SSRF bugs steal role credentials',
+          risk:
+            c.imdsV2Required !== false
+              ? undefined
+              : 'IMDSv1 lets SSRF bugs steal role credentials',
         },
         { label: 'IAM role', value: c.iamRole ?? 'None' },
-        { label: 'VPC', value: c.vpcId },
+        { label: 'VPC', value: c.vpcId ?? 'None' },
         {
           label: 'Security groups',
           value: c.securityGroupIds.join(', ') || 'None',
@@ -73,18 +86,42 @@ function describe(c: AssetConfiguration): Row[] {
         {
           label: 'Block public access',
           value: onOff(c.blockPublicAccess),
-          risk: c.blockPublicAccess ? undefined : 'Bucket can be made public',
+          risk:
+            c.blockPublicAccess !== false
+              ? undefined
+              : 'Bucket can be made public',
         },
         {
           label: 'Bucket policy',
-          value: c.publicPolicy ? 'Grants public access' : 'Private',
+          value:
+            c.publicPolicy === null
+              ? UNKNOWN
+              : c.publicPolicy
+                ? 'Allows public access'
+                : 'Not public',
           risk: c.publicPolicy
-            ? 'Anyone on the internet can read objects'
+            ? 'Public unless another setting blocks it'
             : undefined,
         },
+        ...(c.publicAcl === undefined
+          ? []
+          : [
+              {
+                label: 'Access control list (ACL)',
+                value:
+                  c.publicAcl === null
+                    ? UNKNOWN
+                    : c.publicAcl
+                      ? 'Allows public access'
+                      : 'Not public',
+                risk: c.publicAcl
+                  ? 'Public unless another setting blocks it'
+                  : undefined,
+              },
+            ]),
         {
           label: 'Default encryption',
-          value: c.encryption === 'none' ? 'None' : c.encryption,
+          value: c.encryption === 'none' ? 'None' : (c.encryption ?? UNKNOWN),
           risk:
             c.encryption === 'none'
               ? 'Objects are stored unencrypted'
@@ -93,18 +130,26 @@ function describe(c: AssetConfiguration): Row[] {
         {
           label: 'Versioning',
           value: onOff(c.versioning),
-          risk: c.versioning
-            ? undefined
-            : 'Deleted or overwritten data cannot be recovered',
+          risk:
+            c.versioning !== false
+              ? undefined
+              : 'Deleted or overwritten data cannot be recovered',
         },
         {
           label: 'Access logging',
           value: onOff(c.accessLogging),
-          risk: c.accessLogging
-            ? undefined
-            : 'No record of who accessed objects',
+          risk:
+            c.accessLogging !== false
+              ? undefined
+              : 'No record of who accessed objects',
         },
-        { label: 'Size', value: `${c.sizeGb.toLocaleString()} GB` },
+        {
+          label: 'Size',
+          value:
+            c.sizeGb === null
+              ? 'Not collected'
+              : `${c.sizeGb.toLocaleString()} GB`,
+        },
       ]
     case 'rds_instance':
       return [
@@ -120,9 +165,10 @@ function describe(c: AssetConfiguration): Row[] {
         {
           label: 'Storage encrypted',
           value: yesNo(c.storageEncrypted),
-          risk: c.storageEncrypted
-            ? undefined
-            : 'Data and snapshots are unencrypted',
+          risk:
+            c.storageEncrypted !== false
+              ? undefined
+              : 'Data and snapshots are unencrypted',
         },
         { label: 'Multi-AZ', value: yesNo(c.multiAz) },
         {
@@ -142,7 +188,7 @@ function describe(c: AssetConfiguration): Row[] {
           label: 'MFA',
           value: onOff(c.mfaEnabled),
           risk:
-            c.consoleAccess && !c.mfaEnabled
+            c.consoleAccess && c.mfaEnabled === false
               ? 'Console sign-in is protected by a password only'
               : undefined,
         },
@@ -157,10 +203,13 @@ function describe(c: AssetConfiguration): Row[] {
     case 'security_group':
       return [
         { label: 'Description', value: c.description },
-        { label: 'VPC', value: c.vpcId },
+        { label: 'VPC', value: c.vpcId ?? 'None' },
         {
           label: 'Attached to',
-          value: `${c.attachedResources} resource${c.attachedResources === 1 ? '' : 's'}`,
+          value:
+            c.attachedResources === null
+              ? UNKNOWN
+              : `${c.attachedResources} resource${c.attachedResources === 1 ? '' : 's'}`,
         },
         {
           label: 'Inbound rules',
@@ -189,7 +238,10 @@ function describe(c: AssetConfiguration): Row[] {
         {
           label: 'Encrypted',
           value: yesNo(c.encrypted),
-          risk: c.encrypted ? undefined : 'Data and snapshots are unencrypted',
+          risk:
+            c.encrypted !== false
+              ? undefined
+              : 'Data and snapshots are unencrypted',
         },
         { label: 'Attached to', value: c.attachedTo ?? 'Not attached' },
       ]
@@ -221,6 +273,34 @@ function describe(c: AssetConfiguration): Row[] {
             : 'CIS recommends blocking the last 24',
         },
       ]
+    case 'cloudtrail_trail':
+      return [
+        {
+          label: 'Logging',
+          value: onOff(c.isLogging),
+          risk:
+            c.isLogging === false
+              ? 'Activity is not being recorded'
+              : undefined,
+        },
+        { label: 'Covers all regions', value: yesNo(c.multiRegion) },
+        {
+          label: 'Management events',
+          value: c.managementEvents
+            ? MANAGEMENT_EVENTS[c.managementEvents]
+            : UNKNOWN,
+        },
+        {
+          label: 'Log delivery',
+          value: c.deliveryError ?? 'No errors reported',
+          risk: c.deliveryError ? 'Logs are not being saved' : undefined,
+        },
+        { label: 'Log file validation', value: onOff(c.logFileValidation) },
+        { label: 'Encrypted with KMS', value: yesNo(c.kmsEncrypted) },
+        { label: 'Log bucket', value: c.s3Bucket ?? 'None' },
+      ]
+    case 'aws_account':
+      return [{ label: 'AWS account ID', value: c.accountId }]
   }
 }
 

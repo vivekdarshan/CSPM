@@ -8,12 +8,13 @@ export const CONTROL_STATUS_LABELS: Record<ControlStatus, string> = {
   pass: 'Pass',
   fail: 'Fail',
   manual: 'Manual check',
+  not_assessed: 'Not assessed',
 }
 
 /**
- * Re-evaluate controls for one account. The framework is evaluated across
- * all accounts; a control fails for an account only if that account has
- * one of its failing findings.
+ * Work out the controls for one account. A control fails if the account has
+ * one of its failing findings. It passes only if every check for it had the
+ * data it needed. No findings isn't enough.
  */
 export function controlsForAccount(
   controls: ComplianceControl[],
@@ -33,7 +34,13 @@ export function controlsForAccount(
         inAccount.has(id)
       ),
       status:
-        c.assessment === 'manual' ? 'manual' : failing.length ? 'fail' : 'pass',
+        c.assessment === 'manual'
+          ? 'manual'
+          : failing.length
+            ? 'fail'
+            : c.assessedAccountIds.includes(accountId)
+              ? 'pass'
+              : 'not_assessed',
     }
   })
 }
@@ -42,14 +49,16 @@ export function summarize(controls: ComplianceControl[]) {
   const pass = controls.filter((c) => c.status === 'pass').length
   const fail = controls.filter((c) => c.status === 'fail').length
   const manual = controls.filter((c) => c.status === 'manual').length
+  const notAssessed = controls.filter((c) => c.status === 'not_assessed').length
   const automated = pass + fail
   return {
     pass,
     fail,
     manual,
+    notAssessed,
     total: controls.length,
-    /** Share of automated controls passing, 0-100 */
-    percent: automated ? Math.round((pass / automated) * 100) : 100,
+    /** Share of assessed controls passing, 0-100. null if none were assessed. */
+    percent: automated ? Math.round((pass / automated) * 100) : null,
   }
 }
 

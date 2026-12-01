@@ -40,20 +40,6 @@ export const AWS_ROLE_ARN_PATTERN =
 export const accountIdFromRoleArn = (arn: string) =>
   AWS_ROLE_ARN_PATTERN.exec(arn.trim())?.[1]
 
-/** Managed policies the read-only role needs. Both are AWS-maintained. */
-export const AWS_READ_ONLY_POLICIES = [
-  {
-    name: 'SecurityAudit',
-    arn: 'arn:aws:iam::aws:policy/SecurityAudit',
-    purpose: 'Read security configuration across services',
-  },
-  {
-    name: 'ViewOnlyAccess',
-    arn: 'arn:aws:iam::aws:policy/job-function/ViewOnlyAccess',
-    purpose: 'List resources and read their metadata',
-  },
-] as const
-
 export function buildTrustPolicy(
   principalAccountId: string,
   trustExternalId: string

@@ -1,4 +1,3 @@
-import { AxiosError } from 'axios'
 import { toast } from 'sonner'
 
 export function handleServerError(error: unknown) {
@@ -16,9 +15,8 @@ export function handleServerError(error: unknown) {
     errMsg = 'Content not found.'
   }
 
-  if (error instanceof AxiosError) {
-    errMsg = error.response?.data.title
-  }
+  // The API client has already replaced this with the API's own message
+  if (error instanceof Error && error.message) errMsg = error.message
 
   toast.error(errMsg)
 }

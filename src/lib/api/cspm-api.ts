@@ -27,7 +27,7 @@ import {
   type RequestRemediationInput,
 } from '@/types/cspm'
 import { SEVERITY_META, SEVERITY_ORDER } from '@/lib/severity'
-import { USE_MOCK_API, http, mockDelay } from './client'
+import { USE_MOCK_API, getAll, http, mockDelay } from './client'
 import {
   mockAccounts,
   mockAssets,
@@ -63,12 +63,12 @@ export function computePostureScore(counts: SeverityCounts) {
 
 export async function getAccounts(): Promise<CloudAccount[]> {
   if (USE_MOCK_API) return mockDelay(mockAccounts)
-  return (await http.get<CloudAccount[]>('/accounts')).data
+  return getAll<CloudAccount>('/cloud-accounts')
 }
 
 export async function getAssets(): Promise<Asset[]> {
   if (USE_MOCK_API) return mockDelay(mockAssets)
-  return (await http.get<Asset[]>('/assets')).data
+  return getAll<Asset>('/assets')
 }
 
 export async function getAsset(id: string): Promise<Asset> {
@@ -84,7 +84,7 @@ export async function getAsset(id: string): Promise<Asset> {
 
 export async function getFindings(): Promise<Finding[]> {
   if (USE_MOCK_API) return mockDelay(mockFindings)
-  return (await http.get<Finding[]>('/findings')).data
+  return getAll<Finding>('/findings')
 }
 
 export async function getFindingsTrend(): Promise<FindingsTrendPoint[]> {
@@ -102,7 +102,7 @@ export async function getFindingsTrend(): Promise<FindingsTrendPoint[]> {
     }
     return mockDelay(trend)
   }
-  return (await http.get<FindingsTrendPoint[]>('/findings/trend')).data
+  return (await http.get<FindingsTrendPoint[]>('/dashboard/trend')).data
 }
 
 export async function getPostureSummary(): Promise<PostureSummary> {
@@ -128,7 +128,7 @@ export async function getPostureSummary(): Promise<PostureSummary> {
       lastScanAt: scans[scans.length - 1] ?? null,
     })
   }
-  return (await http.get<PostureSummary>('/posture/summary')).data
+  return (await http.get<PostureSummary>('/dashboard/summary')).data
 }
 
 /** Kicks off a scan of every connected account. */
@@ -143,13 +143,13 @@ export async function getAccount(id: string): Promise<CloudAccount> {
   if (USE_MOCK_API) {
     return mockDelay(null).then(() => structuredClone(mockStore.getAccount(id)))
   }
-  return (await http.get<CloudAccount>(`/accounts/${id}`)).data
+  return (await http.get<CloudAccount>(`/cloud-accounts/${id}`)).data
 }
 
 /** Issues the external ID and role details for a new AWS connection. */
 export async function getAwsOnboardingSetup(): Promise<AwsOnboardingSetup> {
   if (USE_MOCK_API) return mockDelay(mockStore.getOnboardingSetup())
-  return (await http.post<AwsOnboardingSetup>('/accounts/aws/setup')).data
+  return (await http.post<AwsOnboardingSetup>('/cloud-accounts/aws/setup')).data
 }
 
 /** Tests the role and, if every check passes, saves the account. */
@@ -157,7 +157,9 @@ export async function connectAwsAccount(
   input: ConnectAwsAccountInput
 ): Promise<ConnectAwsAccountResult> {
   if (USE_MOCK_API) return mockDelay(mockStore.connectAwsAccount(input), 2200)
-  return (await http.post<ConnectAwsAccountResult>('/accounts/aws', input)).data
+  return (
+    await http.post<ConnectAwsAccountResult>('/cloud-accounts/aws', input)
+  ).data
 }
 
 export async function testAccountConnection(
@@ -165,7 +167,9 @@ export async function testAccountConnection(
 ): Promise<ConnectionTestResult> {
   if (USE_MOCK_API) return mockDelay(mockStore.testConnection(id), 1800)
   return (
-    await http.post<ConnectionTestResult>(`/accounts/${id}/test-connection`)
+    await http.post<ConnectionTestResult>(
+      `/cloud-accounts/${id}/test-connection`
+    )
   ).data
 }
 
@@ -174,7 +178,7 @@ export async function updateAccount(
   input: UpdateAccountInput
 ): Promise<CloudAccount> {
   if (USE_MOCK_API) return mockDelay(mockStore.updateAccount(id, input))
-  return (await http.patch<CloudAccount>(`/accounts/${id}`, input)).data
+  return (await http.patch<CloudAccount>(`/cloud-accounts/${id}`, input)).data
 }
 
 export async function disconnectAccount(id: string): Promise<void> {
@@ -182,17 +186,17 @@ export async function disconnectAccount(id: string): Promise<void> {
     mockStore.disconnectAccount(id)
     return mockDelay(undefined, 600)
   }
-  await http.delete(`/accounts/${id}`)
+  await http.delete(`/cloud-accounts/${id}`)
 }
 
 export async function getAccountScans(accountId: string): Promise<ScanRun[]> {
   if (USE_MOCK_API) return mockDelay(mockStore.getScanRuns(accountId))
-  return (await http.get<ScanRun[]>(`/accounts/${accountId}/scans`)).data
+  return getAll<ScanRun>(`/cloud-accounts/${accountId}/scans`)
 }
 
 export async function startAccountScan(accountId: string): Promise<ScanRun> {
   if (USE_MOCK_API) return mockDelay(mockStore.startAccountScan(accountId))
-  return (await http.post<ScanRun>(`/accounts/${accountId}/scans`)).data
+  return (await http.post<ScanRun>(`/cloud-accounts/${accountId}/scans`)).data
 }
 
 /* ----- Findings (Phase 4) ----- */
@@ -220,14 +224,14 @@ export async function updateFindingStatus(
 
 export async function getCompliance(): Promise<ComplianceFramework> {
   if (USE_MOCK_API) return mockDelay(mockStore.getComplianceFramework())
-  return (await http.get<ComplianceFramework>('/compliance/cis-aws')).data
+  return (await http.get<ComplianceFramework>('/compliance')).data
 }
 
 /* ----- Alerts (Phase 5) ----- */
 
 export async function getAlerts(): Promise<Alert[]> {
   if (USE_MOCK_API) return mockDelay(mockStore.getAlerts(), 250)
-  return (await http.get<Alert[]>('/alerts')).data
+  return getAll<Alert>('/alerts')
 }
 
 export async function markAlertsRead(ids: string[] | 'all'): Promise<void> {
@@ -293,7 +297,7 @@ const mockCommand = <T>(fn: () => T, ms = 400) =>
 
 export async function getRemediations(): Promise<RemediationAction[]> {
   if (USE_MOCK_API) return mockDelay(mockRemediation.getRemediations(), 250)
-  return (await http.get<RemediationAction[]>('/remediations')).data
+  return getAll<RemediationAction>('/remediations')
 }
 
 export async function getRemediation(id: string): Promise<RemediationAction> {
@@ -380,9 +384,12 @@ export async function setRemediationRole(
     return mockCommand(() => mockStore.setRemediationRole(accountId, roleArn))
   }
   return (
-    await http.put<CloudAccount>(`/accounts/${accountId}/remediation-role`, {
-      roleArn,
-    })
+    await http.put<CloudAccount>(
+      `/cloud-accounts/${accountId}/remediation-role`,
+      {
+        roleArn,
+      }
+    )
   ).data
 }
 

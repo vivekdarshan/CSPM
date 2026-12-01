@@ -225,9 +225,9 @@ export const PLAYBOOKS: Record<string, Playbook> = {
 export function isPubliclyExposed(c: AssetConfiguration, current: boolean) {
   switch (c.kind) {
     case 's3_bucket':
-      return !c.blockPublicAccess && c.publicPolicy
+      return !c.blockPublicAccess && c.publicPolicy === true
     case 'rds_instance':
-      return c.publiclyAccessible
+      return c.publiclyAccessible === true
     case 'security_group':
       return c.inboundRules.some((r) => OPEN.includes(r.source))
     case 'ec2_instance':

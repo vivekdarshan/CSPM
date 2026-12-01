@@ -1,10 +1,10 @@
 import { createFileRoute, redirect } from '@tanstack/react-router'
-import { isAuthenticated } from '@/stores/auth-store'
+import { restoreSession } from '@/lib/api/auth-api'
 import { AuthenticatedLayout } from '@/components/layout/authenticated-layout'
 
 export const Route = createFileRoute('/_authenticated')({
-  beforeLoad: ({ location }) => {
-    if (!isAuthenticated()) {
+  beforeLoad: async ({ location }) => {
+    if (!(await restoreSession())) {
       throw redirect({
         to: '/sign-in',
         search: { redirect: location.href },

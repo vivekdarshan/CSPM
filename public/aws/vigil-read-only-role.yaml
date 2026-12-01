@@ -1,7 +1,8 @@
 AWSTemplateFormatVersion: '2010-09-09'
 Description: >-
   Read-only IAM role that lets Vigil scan this account for security
-  misconfigurations. The role cannot change any resources.
+  misconfigurations. It can only call the actions listed below. It cannot
+  change anything or read the contents of your files or databases.
 
 Parameters:
   TrustedAccountId:
@@ -11,8 +12,8 @@ Parameters:
     ConstraintDescription: Must be a 12-digit AWS account ID.
   ExternalId:
     Type: String
-    Description: External ID shown in the connect wizard. Keep it unchanged.
-    MinLength: 2
+    Description: External ID shown in the connect wizard. It is unique to this connection.
+    MinLength: 20
     MaxLength: 1224
   RoleName:
     Type: String
@@ -36,9 +37,48 @@ Resources:
             Condition:
               StringEquals:
                 sts:ExternalId: !Ref ExternalId
-      ManagedPolicyArns:
-        - !Sub 'arn:${AWS::Partition}:iam::aws:policy/SecurityAudit'
-        - !Sub 'arn:${AWS::Partition}:iam::aws:policy/job-function/ViewOnlyAccess'
+      Policies:
+        - PolicyName: VigilReadOnlyScan
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action:
+                  - cloudtrail:DescribeTrails
+                  - cloudtrail:GetEventSelectors
+                  - cloudtrail:GetTrailStatus
+                  - ec2:DescribeInstances
+                  - ec2:DescribeNetworkInterfaces
+                  - ec2:DescribeRegions
+                  - ec2:DescribeSecurityGroups
+                  - ec2:DescribeVolumes
+                  - ec2:GetManagedPrefixListEntries
+                  - iam:GetAccessKeyLastUsed
+                  - iam:GetLoginProfile
+                  - iam:GetRole
+                  - iam:ListAccessKeys
+                  - iam:ListAttachedRolePolicies
+                  - iam:ListAttachedUserPolicies
+                  - iam:ListMFADevices
+                  - iam:ListRolePolicies
+                  - iam:ListRoles
+                  - iam:ListUserPolicies
+                  - iam:ListUsers
+                  - organizations:DescribeEffectivePolicy
+                  - organizations:DescribeOrganization
+                  - rds:DescribeDBInstances
+                  - s3:GetAccountPublicAccessBlock
+                  - s3:GetBucketAcl
+                  - s3:GetBucketLocation
+                  - s3:GetBucketLogging
+                  - s3:GetBucketOwnershipControls
+                  - s3:GetBucketPolicyStatus
+                  - s3:GetBucketPublicAccessBlock
+                  - s3:GetBucketTagging
+                  - s3:GetBucketVersioning
+                  - s3:GetEncryptionConfiguration
+                  - s3:ListAllMyBuckets
+                Resource: '*'
 
 Outputs:
   RoleArn:

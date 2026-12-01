@@ -18,7 +18,8 @@ export const connectSchema = z
       .trim()
       .regex(AWS_ACCOUNT_ID_PATTERN, 'Enter the 12-digit AWS account ID.'),
     environment: z.enum(['production', 'staging', 'development', 'shared']),
-    regions: z.array(z.string()).min(1, 'Select at least one region.'),
+    scanAllRegions: z.boolean(),
+    regions: z.array(z.string()),
     roleArn: z
       .string()
       .trim()
@@ -26,6 +27,12 @@ export const connectSchema = z
         AWS_ROLE_ARN_PATTERN,
         'Enter a role ARN, e.g. arn:aws:iam::123456789012:role/VigilSecurityAudit.'
       ),
+  })
+  .refine((v) => v.scanAllRegions || v.regions.length > 0, {
+    path: ['regions'],
+    message: 'Select at least one region.',
+    // Run even if later fields haven't been filled in yet
+    when: () => true,
   })
   .refine((v) => accountIdFromRoleArn(v.roleArn) === v.accountId, {
     path: ['roleArn'],
