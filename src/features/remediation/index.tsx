@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { formatDistanceToNow, subDays } from 'date-fns'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, getRouteApi } from '@tanstack/react-router'
+import { APP_CONFIG } from '@/config/app'
 import { type Finding, type RemediationAction } from '@/types/cspm'
 import {
   CheckCircle2,
@@ -14,6 +15,7 @@ import {
 } from 'lucide-react'
 import { toast } from 'sonner'
 import { useAuthStore } from '@/stores/auth-store'
+import { DEMO_FEATURES } from '@/lib/api/client'
 import { updateRemediationSettings } from '@/lib/api/cspm-api'
 import { cspmQueries } from '@/lib/api/queries'
 import { isOpenFinding } from '@/lib/findings'
@@ -44,6 +46,31 @@ const route = getRouteApi('/_authenticated/remediation/')
 type Tab = 'approval' | 'active' | 'ready' | 'history'
 
 export function Remediation() {
+  return DEMO_FEATURES ? <AutomaticFixes /> : <FixesUnavailable />
+}
+
+function FixesUnavailable() {
+  return (
+    <>
+      <AppHeader />
+      <Main>
+        <PageHeading title='Remediation' />
+        <EmptyState
+          icon={Hammer}
+          title="Automatic fixes aren't available yet"
+          description={`${APP_CONFIG.name} has read-only access, so it can't change anything in your AWS accounts. Each finding explains how to fix it yourself. The next scan checks the result.`}
+          action={
+            <Button asChild>
+              <Link to='/findings'>View findings</Link>
+            </Button>
+          }
+        />
+      </Main>
+    </>
+  )
+}
+
+function AutomaticFixes() {
   const search = route.useSearch()
   const navigate = route.useNavigate()
   const user = useAuthStore((s) => s.auth.user)

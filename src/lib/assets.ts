@@ -1,9 +1,11 @@
 import {
   Box,
+  Cloud,
   Database,
   HardDrive,
   KeyRound,
   Network,
+  ScrollText,
   Server,
   Shield,
   ShieldHalf,
@@ -51,6 +53,16 @@ export const RESOURCE_TYPES: Record<string, ResourceTypeMeta> = {
     label: 'EBS volume',
     plural: 'EBS volumes',
     icon: HardDrive,
+  },
+  'AWS::CloudTrail::Trail': {
+    label: 'CloudTrail trail',
+    plural: 'CloudTrail trails',
+    icon: ScrollText,
+  },
+  'AWS::Account': {
+    label: 'AWS account',
+    plural: 'AWS accounts',
+    icon: Cloud,
   },
 }
 

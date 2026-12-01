@@ -1,137 +1,90 @@
 /**
  * Core domain types for the CSPM platform.
  *
- * Every cloud-scoped entity carries a `provider` so AWS, Azure and GCP can
- * share the same screens. Phase 1-3 only populate AWS data.
+ * Types the API returns come from the generated `schema.d.ts`, so they can't
+ * drift from the backend. After changing the API, run `pnpm api:types`.
+ * Hand-written types cover screens the backend doesn't serve yet, plus asset
+ * configuration, which OpenAPI leaves open.
  */
+import { type components } from '@/lib/api/schema'
 
-export type CloudProvider = 'aws' | 'azure' | 'gcp'
+type Schemas = components['schemas']
 
-export type Severity = 'critical' | 'high' | 'medium' | 'low' | 'informational'
+/**
+ * The API sends null for a missing value. Demo data leaves the field out.
+ * This allows both, at every level.
+ */
+type View<T> = T extends (infer Item)[]
+  ? View<Item>[]
+  : T extends object
+    ? string extends keyof T
+      ? T
+      : {
+          [K in keyof T as null extends T[K] ? never : K]: View<T[K]>
+        } & {
+          [K in keyof T as null extends T[K] ? K : never]?: View<T[K]>
+        }
+    : T
 
-export type ConnectionStatus =
-  | 'connected'
-  | 'pending'
-  | 'error'
-  | 'disconnected'
+/** Make fields that demo data doesn't have optional. */
+type Optional<T, K extends keyof T> = Omit<T, K> & Partial<Pick<T, K>>
 
-export type FindingStatus = 'open' | 'in_progress' | 'resolved' | 'suppressed'
+export type CurrentUser = Schemas['CurrentUser']
+export type Session = Schemas['SessionOut']
+export type UserRole = CurrentUser['role']
 
-export type FindingCategory =
-  | 'misconfiguration'
-  | 'exposure'
-  | 'identity'
-  | 'encryption'
-  | 'logging'
-
-export type AssetCategory =
-  | 'compute'
-  | 'storage'
-  | 'database'
-  | 'identity'
-  | 'network'
-
-export type AccountEnvironment =
-  | 'production'
-  | 'staging'
-  | 'development'
-  | 'shared'
-
-export type ConnectionCheckStatus = 'pass' | 'fail' | 'warn' | 'skipped'
+export type CloudProvider = Finding['provider']
+export type Severity = Schemas['FindingOut']['severity']
+export type Exposure = Schemas['FindingOut']['exposure']
+export type ConnectionStatus = Schemas['CloudAccountOut']['status']
+export type FindingStatus = Schemas['FindingOut']['status']
+export type FindingCategory = Schemas['FindingOut']['category']
+export type AccountEnvironment = Schemas['CloudAccountOut']['environment']
+export type ConnectionCheckStatus = ConnectionCheck['status']
 
 /** One step of a connection test, e.g. "Assume IAM role". */
-export interface ConnectionCheck {
-  id: string
-  label: string
-  status: ConnectionCheckStatus
-  detail: string
-}
+export type ConnectionCheck = Schemas['ConnectionCheck']
 
-/** How the platform reaches an AWS account: a cross-account read-only role. */
-export interface AwsConnection {
-  roleArn: string
-  /** Secret shared with the role's trust policy (confused-deputy protection) */
-  trustExternalId: string
-  lastCheckedAt: string
-  checks: ConnectionCheck[]
-}
-
-export interface CloudAccount {
-  id: string
-  provider: CloudProvider
-  name: string
-  /** AWS account ID, Azure subscription ID or GCP project ID */
-  externalId: string
-  environment: AccountEnvironment
-  regions: string[]
-  status: ConnectionStatus
-  statusMessage?: string
-  connectedAt: string
+export type CloudAccount = Optional<
+  View<Schemas['CloudAccountOut']>,
+  'connection' | 'scanAllRegions'
+> & {
   /** Last successful scan */
   lastScanAt: string | null
-  assetCount: number
-  openFindingCount: number
-  connection?: AwsConnection
-  /** Separate, scoped write role for automatic fixes (opt-in) */
+  /** Demo only: the backend doesn't ask for write access yet */
   remediationRoleArn?: string
 }
 
 /** Values the platform issues for a new AWS connection. */
-export interface AwsOnboardingSetup {
-  /** AWS account the platform scans from (trusted principal) */
-  principalAccountId: string
-  trustExternalId: string
-  roleName: string
-  /** Downloadable CloudFormation template that creates the role */
-  templatePath: string
+export type AwsOnboardingSetup = Schemas['AwsOnboardingSetup']
+
+export type ConnectAwsAccountInput = Required<Schemas['ConnectAwsAccountInput']>
+
+export type ConnectionTestResult = Schemas['ConnectionTestResult']
+
+/** `account` is set only when the test passed and the account was saved. */
+export type ConnectAwsAccountResult = ConnectionTestResult & {
+  account?: CloudAccount | null
 }
 
-export interface ConnectAwsAccountInput {
-  name: string
-  accountId: string
-  environment: AccountEnvironment
-  regions: string[]
-  roleArn: string
-  trustExternalId: string
-}
+export type UpdateAccountInput = Required<Schemas['UpdateAccountInput']>
 
-export interface ConnectionTestResult {
-  ok: boolean
-  checkedAt: string
-  checks: ConnectionCheck[]
-}
-
-export interface ConnectAwsAccountResult extends ConnectionTestResult {
-  /** Set only when the test passed and the account was saved */
-  account?: CloudAccount
-}
-
-export type UpdateAccountInput = Pick<
-  CloudAccount,
-  'name' | 'environment' | 'regions'
->
-
-export type ScanStatus = 'running' | 'succeeded' | 'failed'
-
-export interface ScanRun {
-  id: string
-  accountId: string
-  trigger: 'scheduled' | 'manual'
-  status: ScanStatus
-  startedAt: string
+export type ScanRun = View<Schemas['ScanRunOut']> & {
   finishedAt: string | null
   assetsScanned: number | null
   findingsFound: number | null
-  error?: string
 }
 
+export type ScanStatus = ScanRun['status']
+
 export interface SecurityGroupRule {
-  protocol: 'tcp' | 'udp' | 'icmp' | 'all'
+  /** tcp, udp, icmp, all, or a protocol number */
+  protocol: string
   /** "22", "443", "0-65535" or "All" */
   ports: string
   /** CIDR or security group ID */
   source: string
-  description?: string
+  description?: string | null
 }
 
 export interface IamAccessKey {
@@ -141,43 +94,45 @@ export interface IamAccessKey {
   lastUsedAt: string | null
 }
 
-/** Security-relevant settings, shaped per resource type. */
+/** Security-relevant settings, shaped per resource type. null means it couldn't be read. */
 export type AssetConfiguration =
   | {
       kind: 'ec2_instance'
       instanceType: string
       state: 'running' | 'stopped'
       publicIp: string | null
-      privateIp: string
-      vpcId: string
+      privateIp: string | null
+      vpcId: string | null
       securityGroupIds: string[]
       iamRole: string | null
-      imdsV2Required: boolean
+      imdsV2Required: boolean | null
       launchedAt: string
     }
   | {
       kind: 's3_bucket'
-      blockPublicAccess: boolean
-      publicPolicy: boolean
-      encryption: 'SSE-S3' | 'SSE-KMS' | 'none'
-      versioning: boolean
-      accessLogging: boolean
-      sizeGb: number
+      blockPublicAccess: boolean | null
+      publicPolicy: boolean | null
+      /** Not in demo data */
+      publicAcl?: boolean | null
+      encryption: 'SSE-S3' | 'SSE-KMS' | 'none' | null
+      versioning: boolean | null
+      accessLogging: boolean | null
+      sizeGb: number | null
     }
   | {
       kind: 'rds_instance'
       engine: string
       instanceClass: string
-      publiclyAccessible: boolean
-      storageEncrypted: boolean
-      multiAz: boolean
+      publiclyAccessible: boolean | null
+      storageEncrypted: boolean | null
+      multiAz: boolean | null
       backupRetentionDays: number
-      deletionProtection: boolean
+      deletionProtection: boolean | null
     }
   | {
       kind: 'iam_user'
-      consoleAccess: boolean
-      mfaEnabled: boolean
+      consoleAccess: boolean | null
+      mfaEnabled: boolean | null
       accessKeys: IamAccessKey[]
       lastActivityAt: string | null
       policies: string[]
@@ -190,10 +145,10 @@ export type AssetConfiguration =
     }
   | {
       kind: 'security_group'
-      vpcId: string
+      vpcId: string | null
       description: string
       inboundRules: SecurityGroupRule[]
-      attachedResources: number
+      attachedResources: number | null
     }
   | {
       kind: 'vpc'
@@ -205,7 +160,7 @@ export type AssetConfiguration =
       kind: 'ebs_volume'
       sizeGb: number
       volumeType: string
-      encrypted: boolean
+      encrypted: boolean | null
       attachedTo: string | null
     }
   | {
@@ -217,182 +172,76 @@ export type AssetConfiguration =
       maxAgeDays: number | null
       reusePrevention: number | null
     }
+  | {
+      kind: 'cloudtrail_trail'
+      multiRegion: boolean
+      isLogging: boolean | null
+      deliveryError: string | null
+      managementEvents: 'all' | 'read_only' | 'write_only' | 'none' | null
+      logFileValidation: boolean
+      kmsEncrypted: boolean
+      s3Bucket: string | null
+      organizationTrail: boolean
+    }
+  | {
+      kind: 'aws_account'
+      accountId: string
+    }
 
-export interface Asset {
-  id: string
-  accountId: string
-  provider: CloudProvider
-  category: AssetCategory
-  /** Provider-native type, e.g. "AWS::S3::Bucket" */
-  resourceType: string
-  name: string
-  /** Provider identifier, e.g. an instance ID or ARN */
-  resourceId: string
-  region: string
-  tags: Record<string, string>
-  publiclyExposed: boolean
-  openFindingCount: number
-  lastSeenAt: string
+export type Asset = Optional<
+  View<Omit<Schemas['AssetOut'], 'configuration'>>,
+  'exposure' | 'lifecycle' | 'firstSeenAt'
+> & {
   configuration: AssetConfiguration
 }
 
-export interface Remediation {
-  summary: string
-  steps: string[]
-  /** Whether Phase 6 can apply this fix automatically */
-  automatable: boolean
-  /** Rough time to fix by hand */
-  effort?: 'minutes' | 'hours' | 'days'
-  /** AWS CLI command that applies the fix, if one exists */
-  cliCommand?: string
-}
+export type AssetCategory = Asset['category']
 
-export type RiskImpact =
-  | 'data_exposure'
-  | 'account_takeover'
-  | 'service_disruption'
-  | 'data_loss'
-  | 'lateral_movement'
-  | 'audit_gap'
+export type Finding = Optional<
+  View<Schemas['FindingOut']>,
+  'exposure' | 'evidence'
+>
+
+export type Remediation = Finding['remediation']
 
 /** Plain-language explanation of why a finding matters. */
-export interface FindingRisk {
-  whyItMatters: string
-  /** How an attacker would most likely use it */
-  attackScenario: string
-  impacts: RiskImpact[]
-  /** How easy it is to exploit as configured */
-  exploitability: 'easy' | 'moderate' | 'hard'
-}
+export type FindingRisk = Finding['risk']
+export type RiskImpact = FindingRisk['impacts'][number]
 
-export type SuppressionReason =
-  | 'intentional'
-  | 'accepted_risk'
-  | 'false_positive'
+/** `by` is a person's name, or the product's name for scanner events. */
+export type FindingEvent = Finding['history'][number]
 
-export interface FindingEvent {
-  at: string
-  /** A person's name, or "Vigil" for scanner events */
-  by: string
-  type: 'detected' | 'status_changed' | 'resolved_by_scan'
-  status?: FindingStatus
-  reason?: SuppressionReason
-  note?: string
-}
-
-export interface UpdateFindingStatusInput {
-  status: Extract<FindingStatus, 'open' | 'in_progress' | 'suppressed'>
-  reason?: SuppressionReason
-  note?: string
-}
-
-export interface Finding {
-  id: string
-  ruleId: string
-  title: string
-  description: string
-  severity: Severity
-  status: FindingStatus
-  category: FindingCategory
-  provider: CloudProvider
-  accountId: string
-  assetId: string
-  resourceName: string
-  resourceType: string
-  region: string
-  /** e.g. "CIS AWS 2.1.1" */
-  complianceRefs: string[]
-  firstSeenAt: string
-  lastSeenAt: string
-  remediation: Remediation
-  risk: FindingRisk
-  /** Oldest first */
-  history: FindingEvent[]
-}
+export type UpdateFindingStatusInput = Schemas['UpdateFindingStatusInput']
+export type SuppressionReason = NonNullable<UpdateFindingStatusInput['reason']>
 
 export type SeverityCounts = Record<Severity, number>
 
-export interface PostureSummary {
-  /** 0-100, higher is better */
-  score: number
-  /** Change in score over the last 30 days */
-  scoreDelta: number
-  openFindings: SeverityCounts
-  totalAssets: number
-  exposedAssets: number
-  connectedAccounts: number
-  totalAccounts: number
-  lastScanAt: string | null
-}
+/** `score` is null until the first scan finishes. */
+export type PostureSummary = Schemas['DashboardSummary']
 
-export interface FindingsTrendPoint {
-  /** ISO date (yyyy-mm-dd) */
-  date: string
-  critical: number
-  high: number
-  medium: number
-  low: number
-}
+export type FindingsTrendPoint = Schemas['TrendPoint']
 
 /* ----- Compliance (Phase 5) ----- */
 
-/** pass/fail come from scans; manual controls need a person to check. */
-export type ControlStatus = 'pass' | 'fail' | 'manual'
+export type ComplianceControl = Schemas['ComplianceControl']
 
-export interface ComplianceControl {
-  /** e.g. "1.5" */
-  controlId: string
-  title: string
-  /** One-line explanation of what the control checks */
-  description: string
-  sectionId: string
-  /** CIS profile level: 1 is baseline, 2 is defence in depth */
-  level: 1 | 2
-  assessment: 'automated' | 'manual'
-  status: ControlStatus
-  /** Open or in-progress findings that fail this control */
-  failingFindingIds: string[]
-  /** Suppressed findings, shown as exceptions */
-  exceptionFindingIds: string[]
-}
-
-export interface ComplianceSection {
-  id: string
-  title: string
-}
-
-export interface ComplianceFramework {
-  id: string
-  name: string
-  version: string
-  sections: ComplianceSection[]
-  controls: ComplianceControl[]
-  evaluatedAt: string
-}
+/**
+ * pass and fail come from scans. manual controls need a person to check.
+ * not_assessed means no check covers it yet, or its data couldn't be read.
+ */
+export type ControlStatus = ComplianceControl['status']
+export type ComplianceSection = Schemas['ComplianceSection']
+export type ComplianceFramework = Schemas['ComplianceFramework']
 
 /* ----- Alerts (Phase 5) ----- */
 
-export type AlertType =
-  | 'new_finding'
-  | 'connection_failed'
-  | 'scan_failed'
-  | 'finding_resolved'
-  | 'remediation_failed'
-  | 'remediation_pending'
-
-export interface Alert {
-  id: string
-  type: AlertType
-  /** Set for finding alerts */
+export type Alert = View<Schemas['AlertOut']> & {
   severity: Severity | null
-  title: string
-  message: string
-  createdAt: string
-  read: boolean
-  findingId?: string
-  accountId?: string
+  /** Demo only */
   remediationId?: string
 }
+
+export type AlertType = Alert['type']
 
 export type ChannelType = 'email' | 'slack' | 'teams'
 

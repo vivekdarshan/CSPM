@@ -6,9 +6,7 @@ import {
   ArrowRight,
   Clock,
   Crosshair,
-  Globe,
   Info,
-  Lock,
 } from 'lucide-react'
 import { cspmQueries } from '@/lib/api/queries'
 import { resourceTypeMeta } from '@/lib/assets'
@@ -32,6 +30,7 @@ import {
 import { Skeleton } from '@/components/ui/skeleton'
 import { CopyButton } from '@/components/cspm/copy-button'
 import { EmptyState } from '@/components/cspm/empty-state'
+import { ExposureBadge } from '@/components/cspm/exposure-badge'
 import { SeverityBadge } from '@/components/cspm/severity-badge'
 import { StatusBadge } from '@/components/cspm/status-badge'
 import { AppHeader } from '@/components/layout/app-header'
@@ -329,16 +328,7 @@ export function FindingDetails({ findingId }: { findingId: string }) {
                   </div>
                   {asset && (
                     <p className='text-sm'>
-                      {asset.publiclyExposed ? (
-                        <span className='text-severity-high-ink inline-flex items-center gap-1.5 font-medium'>
-                          <Globe className='size-4' aria-hidden /> Internet
-                          facing
-                        </span>
-                      ) : (
-                        <span className='text-muted-foreground inline-flex items-center gap-1.5'>
-                          <Lock className='size-4' aria-hidden /> Private
-                        </span>
-                      )}
+                      <ExposureBadge asset={asset} />
                       {asset.openFindingCount > 1 && (
                         <span className='text-muted-foreground'>
                           {' '}

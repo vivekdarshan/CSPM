@@ -28,10 +28,7 @@ export function SignIn() {
           {USE_MOCK_API && (
             <div className='bg-muted text-muted-foreground flex gap-2 rounded-md p-3 text-xs'>
               <Info className='mt-px size-3.5 shrink-0' aria-hidden />
-              <span>
-                Demo mode: sign in with any email and a password of 7 or more
-                characters.
-              </span>
+              <span>Demo mode: sign in with any email and password.</span>
             </div>
           )}
           <UserAuthForm redirectTo={redirect} />

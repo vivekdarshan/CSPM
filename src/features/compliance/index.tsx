@@ -1,5 +1,6 @@
 import { format, formatDistanceToNow } from 'date-fns'
 import { Link, getRouteApi } from '@tanstack/react-router'
+import { type ControlStatus } from '@/types/cspm'
 import { AlertTriangle, Download, FileText } from 'lucide-react'
 import { controlsToCsv, downloadFile } from '@/lib/compliance'
 import { cn } from '@/lib/utils'
@@ -106,7 +107,7 @@ export function Compliance() {
       <Main>
         <PageHeading
           title='Compliance'
-          description={`${framework.name} v${framework.version} · evaluated ${formatDistanceToNow(new Date(framework.evaluatedAt), { addSuffix: true })}`}
+          description={`${framework.name} v${framework.version} · ${framework.evaluatedAt ? `evaluated ${formatDistanceToNow(new Date(framework.evaluatedAt), { addSuffix: true })}` : 'not evaluated yet'}`}
           actions={
             <>
               <Button variant='outline' onClick={exportCsv}>
@@ -154,25 +155,26 @@ export function Compliance() {
         <div className='mb-6 grid gap-4 *:min-w-0 lg:grid-cols-3'>
           <Card>
             <CardHeader>
-              <CardTitle>Automated controls passing</CardTitle>
+              <CardTitle>Assessed controls passing</CardTitle>
               <CardDescription>Across {scope}</CardDescription>
             </CardHeader>
             <CardContent className='space-y-4'>
               <div className='flex items-baseline gap-2'>
                 <span className='text-4xl font-bold tabular-nums'>
-                  {summary.percent}%
+                  {summary.percent === null ? '—' : `${summary.percent}%`}
                 </span>
                 <span className='text-muted-foreground text-sm'>
                   {summary.pass} of {summary.pass + summary.fail}
                 </span>
               </div>
               <PassBar pass={summary.pass} fail={summary.fail} />
-              <dl className='grid grid-cols-3 gap-2 text-sm'>
+              <dl className='grid grid-cols-2 gap-2 text-sm'>
                 {(
                   [
                     ['fail', 'Failing', summary.fail, 'text-destructive'],
                     ['pass', 'Passing', summary.pass, 'text-success'],
                     ['manual', 'Manual', summary.manual, ''],
+                    ['not_assessed', 'Not assessed', summary.notAssessed, ''],
                   ] as const
                 ).map(([status, label, count, tone]) => (
                   <button
@@ -239,6 +241,10 @@ export function Compliance() {
                             <span className='text-destructive font-medium'>
                               {s.fail} failing
                             </span>
+                          ) : s.pass === 0 ? (
+                            <span className='text-muted-foreground'>
+                              Not assessed
+                            </span>
                           ) : (
                             <span className='text-muted-foreground'>
                               {s.pass}/{s.pass + s.fail} pass
@@ -259,16 +265,18 @@ export function Compliance() {
             value={search.status ?? 'all'}
             onValueChange={(v) =>
               setSearch({
-                status:
-                  v === 'all' ? undefined : (v as 'fail' | 'pass' | 'manual'),
+                status: v === 'all' ? undefined : (v as ControlStatus),
               })
             }
           >
-            <TabsList>
+            <TabsList className='h-auto flex-wrap'>
               <TabsTrigger value='all'>All {summary.total}</TabsTrigger>
               <TabsTrigger value='fail'>Failing {summary.fail}</TabsTrigger>
               <TabsTrigger value='pass'>Passing {summary.pass}</TabsTrigger>
               <TabsTrigger value='manual'>Manual {summary.manual}</TabsTrigger>
+              <TabsTrigger value='not_assessed'>
+                Not assessed {summary.notAssessed}
+              </TabsTrigger>
             </TabsList>
           </Tabs>
           {search.section && (

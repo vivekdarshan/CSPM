@@ -1,5 +1,6 @@
 import { useNavigate, useLocation } from '@tanstack/react-router'
-import { useAuthStore } from '@/stores/auth-store'
+import { toast } from 'sonner'
+import { signOut } from '@/lib/api/auth-api'
 import { ConfirmDialog } from '@/components/confirm-dialog'
 
 interface SignOutDialogProps {
@@ -10,10 +11,15 @@ interface SignOutDialogProps {
 export function SignOutDialog({ open, onOpenChange }: SignOutDialogProps) {
   const navigate = useNavigate()
   const location = useLocation()
-  const { auth } = useAuthStore()
 
-  const handleSignOut = () => {
-    auth.reset()
+  const handleSignOut = async () => {
+    try {
+      await signOut()
+    } catch {
+      // The session still works on the server, so don't claim it ended
+      toast.error("Couldn't sign out. Check your connection and try again.")
+      return
+    }
     // Preserve current location for redirect after sign-in
     const currentPath = location.href
     navigate({

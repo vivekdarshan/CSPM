@@ -21,7 +21,7 @@ import {
   type NotificationChannel,
 } from '@/types/cspm'
 import { useAuthStore } from '@/stores/auth-store'
-import { accountIdFromRoleArn } from '@/lib/aws'
+import { AWS_REGIONS, accountIdFromRoleArn } from '@/lib/aws'
 import { mockAlertSettings, mockAlerts } from './alerts'
 import { assumeRoleFailedChecks, passingChecks } from './checks'
 import {
@@ -68,12 +68,25 @@ export function getAccount(id: string): CloudAccount {
   return findAccount(id)
 }
 
+/** External IDs by setup ID, as the backend keeps them */
+const issuedExternalIds = new Map<string, string>()
+
 export function getOnboardingSetup(): AwsOnboardingSetup {
+  const setup = newSetup()
+  issuedExternalIds.set(setup.setupId, setup.trustExternalId)
+  return setup
+}
+
+function newSetup(): AwsOnboardingSetup {
   return {
     principalAccountId: MOCK_PRINCIPAL_ACCOUNT_ID,
-    trustExternalId: `vigil-${randomHex(12)}`,
+    trustExternalId: `vigil-${randomHex(16)}`,
     roleName: 'VigilSecurityAudit',
     templatePath: '/aws/vigil-read-only-role.yaml',
+    setupId: crypto.randomUUID(),
+    permissionsPolicy:
+      'Demo mode: see the PolicyDocument in vigil-read-only-role.yaml.',
+    expiresAt: new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString(),
   }
 }
 
@@ -106,6 +119,9 @@ export function connectAwsAccount(
   const failure = precheck(input)
   if (failure) return { ok: false, checkedAt, checks: [failure] }
 
+  if (input.scanAllRegions) {
+    input = { ...input, regions: AWS_REGIONS.map((r) => r.code) }
+  }
   const checks = passingChecks(input.accountId, input.roleArn, input.regions)
   const account: CloudAccount = {
     id: `acc-${randomHex(4)}`,
@@ -113,6 +129,7 @@ export function connectAwsAccount(
     name: input.name,
     externalId: input.accountId,
     environment: input.environment,
+    scanAllRegions: input.scanAllRegions,
     regions: input.regions,
     status: 'connected',
     connectedAt: checkedAt,
@@ -121,7 +138,7 @@ export function connectAwsAccount(
     openFindingCount: 0,
     connection: {
       roleArn: input.roleArn,
-      trustExternalId: input.trustExternalId,
+      trustExternalId: issuedExternalIds.get(input.setupId) ?? '',
       lastCheckedAt: checkedAt,
       checks,
     },
@@ -170,6 +187,7 @@ export function updateAccount(
 ): CloudAccount {
   const account = findAccount(id)
   Object.assign(account, input)
+  if (input.scanAllRegions) account.regions = AWS_REGIONS.map((r) => r.code)
   return account
 }
 
@@ -389,6 +407,8 @@ export function getComplianceFramework(): ComplianceFramework {
             : failing.length > 0
               ? 'fail'
               : 'pass',
+        // The demo pretends that every automated control is checked
+        assessedAccountIds: mockAccounts.map((a) => a.id),
         failingFindingIds: failing,
         exceptionFindingIds: related
           .filter((f) => f.status === 'suppressed')

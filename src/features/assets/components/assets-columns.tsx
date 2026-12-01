@@ -1,9 +1,10 @@
 import { formatDistanceToNow } from 'date-fns'
 import { Link } from '@tanstack/react-router'
 import { type ColumnDef, type FilterFn } from '@tanstack/react-table'
-import { CheckCircle2, Globe, Lock } from 'lucide-react'
+import { CheckCircle2 } from 'lucide-react'
 import { resourceTypeMeta } from '@/lib/assets'
 import { SEVERITY_META } from '@/lib/severity'
+import { ExposureBadge } from '@/components/cspm/exposure-badge'
 import { SeverityBadge } from '@/components/cspm/severity-badge'
 import { DataTableColumnHeader } from '@/components/data-table'
 import { type AssetRow, type RiskLevel } from '../types'
@@ -100,16 +101,7 @@ export const assetsColumns: ColumnDef<AssetRow>[] = [
     header: ({ column }) => (
       <DataTableColumnHeader column={column} title='Exposure' />
     ),
-    cell: ({ row }) =>
-      row.original.publiclyExposed ? (
-        <span className='text-severity-high-ink inline-flex items-center gap-1.5 text-sm font-medium whitespace-nowrap'>
-          <Globe className='size-3.5' aria-hidden /> Public
-        </span>
-      ) : (
-        <span className='text-muted-foreground inline-flex items-center gap-1.5 text-sm whitespace-nowrap'>
-          <Lock className='size-3.5' aria-hidden /> Private
-        </span>
-      ),
+    cell: ({ row }) => <ExposureBadge asset={row.original} />,
     filterFn: includesValue,
   },
   {

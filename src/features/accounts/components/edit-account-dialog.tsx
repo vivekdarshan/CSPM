@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { useForm } from 'react-hook-form'
+import { useForm, useWatch } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { type CloudAccount } from '@/types/cspm'
@@ -32,17 +32,25 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
-import { RegionPicker } from './region-picker'
+import { RegionsField } from './regions-field'
 
-const editSchema = z.object({
-  name: z
-    .string()
-    .trim()
-    .min(2, 'Enter a name of at least 2 characters.')
-    .max(40, 'Keep the name under 40 characters.'),
-  environment: z.enum(['production', 'staging', 'development', 'shared']),
-  regions: z.array(z.string()).min(1, 'Select at least one region.'),
-})
+const editSchema = z
+  .object({
+    name: z
+      .string()
+      .trim()
+      .min(2, 'Enter a name of at least 2 characters.')
+      .max(40, 'Keep the name under 40 characters.'),
+    environment: z.enum(['production', 'staging', 'development', 'shared']),
+    scanAllRegions: z.boolean(),
+    regions: z.array(z.string()),
+  })
+  .refine((v) => v.scanAllRegions || v.regions.length > 0, {
+    path: ['regions'],
+    message: 'Select at least one region.',
+    // Run even if later fields haven't been filled in yet
+    when: () => true,
+  })
 
 type EditValues = z.infer<typeof editSchema>
 
@@ -63,8 +71,14 @@ export function EditAccountDialog({
     values: {
       name: account.name,
       environment: account.environment,
+      scanAllRegions: account.scanAllRegions ?? false,
       regions: account.regions,
     },
+  })
+
+  const scanAllRegions = useWatch({
+    control: form.control,
+    name: 'scanAllRegions',
   })
 
   const save = useMutation({
@@ -137,12 +151,12 @@ export function EditAccountDialog({
               render={({ field }) => (
                 <FormItem>
                   <FormLabel>Regions to scan</FormLabel>
-                  <FormControl>
-                    <RegionPicker
-                      value={field.value}
-                      onChange={field.onChange}
-                    />
-                  </FormControl>
+                  <RegionsField
+                    scanAll={scanAllRegions}
+                    onScanAllChange={(v) => form.setValue('scanAllRegions', v)}
+                    regions={field.value}
+                    onRegionsChange={field.onChange}
+                  />
                   <FormMessage />
                 </FormItem>
               )}

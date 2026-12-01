@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { useForm } from 'react-hook-form'
+import { useForm, useWatch } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useNavigate } from '@tanstack/react-router'
@@ -57,7 +57,7 @@ import { ProviderIcon } from '@/components/cspm/provider-icon'
 import { AppHeader } from '@/components/layout/app-header'
 import { Main } from '@/components/layout/main'
 import { ConnectionChecks } from '../components/connection-checks'
-import { RegionPicker } from '../components/region-picker'
+import { RegionsField } from '../components/regions-field'
 import { AccessStep } from './access-step'
 import { type ConnectFormValues, STEPS, connectSchema } from './schema'
 
@@ -90,10 +90,15 @@ export function ConnectAccount() {
       name: '',
       accountId: '',
       environment: 'production',
-      regions: ['us-east-1'],
+      scanAllRegions: true,
+      regions: [],
       roleArn: '',
     },
     mode: 'onTouched',
+  })
+  const scanAllRegions = useWatch({
+    control: form.control,
+    name: 'scanAllRegions',
   })
 
   const connect = useMutation({
@@ -126,9 +131,10 @@ export function ConnectAccount() {
       name: v.name.trim(),
       accountId: v.accountId.trim(),
       environment: v.environment,
-      regions: v.regions,
+      scanAllRegions: v.scanAllRegions,
+      regions: v.scanAllRegions ? [] : v.regions,
       roleArn: v.roleArn.trim(),
-      trustExternalId: setup.data!.trustExternalId,
+      setupId: setup.data!.setupId,
     })
   }
 
@@ -308,8 +314,7 @@ export function ConnectAccount() {
                               </SelectContent>
                             </Select>
                             <FormDescription>
-                              Used to prioritise findings: production issues
-                              rank higher.
+                              Helps you tell your accounts apart.
                             </FormDescription>
                             <FormMessage />
                           </FormItem>
@@ -325,12 +330,14 @@ export function ConnectAccount() {
                               Global services such as IAM and S3 are always
                               scanned.
                             </FormDescription>
-                            <FormControl>
-                              <RegionPicker
-                                value={field.value}
-                                onChange={field.onChange}
-                              />
-                            </FormControl>
+                            <RegionsField
+                              scanAll={scanAllRegions}
+                              onScanAllChange={(v) =>
+                                form.setValue('scanAllRegions', v)
+                              }
+                              regions={field.value}
+                              onRegionsChange={field.onChange}
+                            />
                             <FormMessage />
                           </FormItem>
                         )}
@@ -348,7 +355,9 @@ export function ConnectAccount() {
                           Could not prepare the connection
                         </AlertTitle>
                         <AlertDescription>
+                          <p>{setup.error.message}</p>
                           <Button
+                            type='button'
                             variant='outline'
                             size='sm'
                             onClick={() => setup.refetch()}
@@ -396,7 +405,7 @@ export function ConnectAccount() {
                           <AlertTriangle />
                           <AlertTitle>Could not run the test</AlertTitle>
                           <AlertDescription>
-                            Something went wrong on our side. Try again.
+                            {connect.error.message}
                           </AlertDescription>
                         </Alert>
                       )}

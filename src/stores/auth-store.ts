@@ -1,87 +1,93 @@
+import { type CurrentUser, type Session } from '@/types/cspm'
 import { create } from 'zustand'
-import { getCookie, setCookie, removeCookie } from '@/lib/cookies'
+import { removeCookie } from '@/lib/cookies'
 
-const ACCESS_TOKEN_COOKIE = 'cspm_access_token'
-const USER_COOKIE = 'cspm_user'
-
-export type UserRole = 'owner' | 'admin' | 'analyst' | 'viewer'
-
-export interface AuthUser {
-  id: string
-  name: string
-  email: string
-  organization: string
-  role: UserRole
-  /** Session expiry, epoch ms */
-  exp: number
-}
+export type Permission =
+  | 'accounts:manage'
+  | 'findings:manage'
+  | 'scans:run'
+  | 'settings:manage'
 
 interface AuthState {
   auth: {
-    user: AuthUser | null
-    setUser: (user: AuthUser | null) => void
+    user: CurrentUser | null
     accessToken: string
-    setAccessToken: (accessToken: string) => void
-    resetAccessToken: () => void
+    setSession: (session: Session) => void
     reset: () => void
   }
 }
 
-function readCookieJson<T>(name: string): T | null {
-  const raw = getCookie(name)
-  if (!raw) return null
+// Older versions kept the session in cookies that scripts could read
+removeCookie('cspm_access_token')
+removeCookie('cspm_user')
+
+const DEMO_KEY = 'cspm_demo_session'
+const isDemo = import.meta.env.VITE_USE_MOCK_API !== 'false'
+
+/** Keeps the demo signed in after a reload. It has no real token or data. */
+function readDemoSession(): Session | null {
+  if (!isDemo) return null
   try {
-    return JSON.parse(decodeURIComponent(raw)) as T
+    return JSON.parse(sessionStorage.getItem(DEMO_KEY) ?? 'null')
   } catch {
     return null
   }
 }
 
-function writeCookieJson(name: string, value: unknown) {
-  setCookie(name, encodeURIComponent(JSON.stringify(value)))
+function writeDemoSession(session: Session | null) {
+  if (!isDemo) return
+  try {
+    if (session) sessionStorage.setItem(DEMO_KEY, JSON.stringify(session))
+    else sessionStorage.removeItem(DEMO_KEY)
+  } catch {
+    // Storage is blocked, so a reload signs out of the demo
+  }
 }
 
+/**
+ * The real access token is only ever kept in memory, so injected scripts can't
+ * find it in storage. After a reload, the HttpOnly refresh cookie gets a new
+ * one (see lib/api/client.ts).
+ */
 export const useAuthStore = create<AuthState>()((set) => {
-  const initUser = readCookieJson<AuthUser>(USER_COOKIE)
-  const initToken = readCookieJson<string>(ACCESS_TOKEN_COOKIE) ?? ''
-  const expired = initUser ? initUser.exp < Date.now() : false
-
+  const demo = readDemoSession()
   return {
     auth: {
-      user: expired ? null : initUser,
-      setUser: (user) =>
-        set((state) => {
-          if (user) writeCookieJson(USER_COOKIE, user)
-          else removeCookie(USER_COOKIE)
-          return { ...state, auth: { ...state.auth, user } }
-        }),
-      accessToken: expired ? '' : initToken,
-      setAccessToken: (accessToken) =>
-        set((state) => {
-          writeCookieJson(ACCESS_TOKEN_COOKIE, accessToken)
-          return { ...state, auth: { ...state.auth, accessToken } }
-        }),
-      resetAccessToken: () =>
-        set((state) => {
-          removeCookie(ACCESS_TOKEN_COOKIE)
-          return { ...state, auth: { ...state.auth, accessToken: '' } }
-        }),
-      reset: () =>
-        set((state) => {
-          removeCookie(ACCESS_TOKEN_COOKIE)
-          removeCookie(USER_COOKIE)
-          return {
-            ...state,
-            auth: { ...state.auth, user: null, accessToken: '' },
-          }
-        }),
+      user: demo?.user ?? null,
+      accessToken: demo?.accessToken ?? '',
+      setSession: (session) => {
+        writeDemoSession(session)
+        set((state) => ({
+          auth: {
+            ...state.auth,
+            user: session.user,
+            accessToken: session.accessToken,
+          },
+        }))
+      },
+      reset: () => {
+        writeDemoSession(null)
+        set((state) => ({
+          auth: { ...state.auth, user: null, accessToken: '' },
+        }))
+      },
     },
   }
 })
 
 export function isAuthenticated() {
   const { accessToken, user } = useAuthStore.getState().auth
-  return Boolean(accessToken && user && user.exp > Date.now())
+  return Boolean(accessToken && user)
+}
+
+/**
+ * Whether to show an action. This only tidies the screen: the API checks every
+ * request itself.
+ */
+export function useCan(permission: Permission) {
+  return useAuthStore(
+    (s) => s.auth.user?.permissions.includes(permission) ?? false
+  )
 }
 
 export function getInitials(name: string) {

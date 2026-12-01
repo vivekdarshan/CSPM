@@ -7,6 +7,7 @@ import {
 } from '@/types/cspm'
 import { BellOff, Loader2, PlayCircle, RotateCcw } from 'lucide-react'
 import { toast } from 'sonner'
+import { useCan } from '@/stores/auth-store'
 import { updateFindingStatus } from '@/lib/api/cspm-api'
 import { SUPPRESSION_REASONS } from '@/lib/findings'
 import { Button } from '@/components/ui/button'
@@ -31,6 +32,7 @@ const SUCCESS: Record<UpdateFindingStatusInput['status'], string> = {
 export function StatusActions({ finding }: { finding: Finding }) {
   const queryClient = useQueryClient()
   const [suppressOpen, setSuppressOpen] = useState(false)
+  const canManage = useCan('findings:manage')
 
   const update = useMutation({
     mutationFn: (input: UpdateFindingStatusInput) =>
@@ -50,7 +52,7 @@ export function StatusActions({ finding }: { finding: Finding }) {
   const pendingStatus = update.isPending ? update.variables?.status : undefined
   const spinner = <Loader2 className='animate-spin' />
 
-  if (finding.status === 'resolved') return null
+  if (finding.status === 'resolved' || !canManage) return null
 
   return (
     <>

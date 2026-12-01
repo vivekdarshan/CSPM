@@ -1,4 +1,5 @@
 import { Link } from '@tanstack/react-router'
+import { DEMO_FEATURES } from '@/lib/api/client'
 import {
   Card,
   CardContent,
@@ -19,13 +20,21 @@ export function ForgotPassword() {
             Forgot Password
           </CardTitle>
           <CardDescription>
-            Enter your registered email and <br /> we will send you a link to
-            reset your password.
+            {DEMO_FEATURES ? (
+              <>
+                Enter your registered email and <br /> we will send you a link
+                to reset your password.
+              </>
+            ) : (
+              "Password reset isn't available yet. Contact support for help."
+            )}
           </CardDescription>
         </CardHeader>
-        <CardContent>
-          <ForgotPasswordForm />
-        </CardContent>
+        {DEMO_FEATURES && (
+          <CardContent>
+            <ForgotPasswordForm />
+          </CardContent>
+        )}
         <CardFooter>
           <p className='text-muted-foreground mx-auto px-8 text-center text-sm text-balance'>
             Don't have an account?{' '}

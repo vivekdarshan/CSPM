@@ -123,7 +123,9 @@ export function ComplianceReport() {
             <div>
               <dt className='text-xs text-zinc-500'>Last evaluated</dt>
               <dd>
-                {format(new Date(framework.evaluatedAt), 'd MMM yyyy, HH:mm')}
+                {framework.evaluatedAt
+                  ? format(new Date(framework.evaluatedAt), 'd MMM yyyy, HH:mm')
+                  : 'Not yet'}
               </dd>
             </div>
             <div>
@@ -138,20 +140,19 @@ export function ComplianceReport() {
 
           {/* Summary */}
           <H2>Summary</H2>
-          <div className='grid gap-4 sm:grid-cols-4'>
+          <div className='grid gap-4 sm:grid-cols-5'>
             <div className='rounded-md border border-zinc-200 p-3'>
               <p className='text-3xl font-bold tabular-nums'>
-                {summary.percent}%
+                {summary.percent === null ? '—' : `${summary.percent}%`}
               </p>
-              <p className='text-xs text-zinc-500'>
-                Automated controls passing
-              </p>
+              <p className='text-xs text-zinc-500'>Assessed controls passing</p>
             </div>
             {(
               [
                 ['Failing', summary.fail, 'text-red-700'],
                 ['Passing', summary.pass, 'text-green-700'],
                 ['Manual check', summary.manual, 'text-zinc-700'],
+                ['Not assessed', summary.notAssessed, 'text-zinc-700'],
               ] as const
             ).map(([label, count, tone]) => (
               <div
@@ -165,6 +166,15 @@ export function ComplianceReport() {
               </div>
             ))}
           </div>
+          {summary.notAssessed > 0 && (
+            <p className='mt-3 rounded-md border border-amber-300 bg-amber-50 p-3 text-amber-900'>
+              <strong>This report doesn't cover every control.</strong>{' '}
+              {summary.notAssessed} automated controls weren't assessed, either
+              because {APP_CONFIG.name} has no check for them yet or because
+              their data couldn't be read. They aren't counted as passing, and
+              need to be checked separately.
+            </p>
+          )}
           {unreachable.length > 0 && (
             <p className='mt-3 rounded-md border border-amber-300 bg-amber-50 p-3 text-amber-900'>
               <strong>Note:</strong> {unreachable.map((a) => a.name).join(', ')}{' '}
@@ -210,6 +220,7 @@ export function ComplianceReport() {
                 <th className={cn(th, 'text-end')}>Passing</th>
                 <th className={cn(th, 'text-end')}>Failing</th>
                 <th className={cn(th, 'text-end')}>Manual</th>
+                <th className={cn(th, 'text-end')}>Not assessed</th>
               </tr>
             </thead>
             <tbody>
@@ -231,6 +242,9 @@ export function ComplianceReport() {
                   <td className={cn(td, 'text-end tabular-nums')}>
                     {s.manual}
                   </td>
+                  <td className={cn(td, 'text-end tabular-nums')}>
+                    {s.notAssessed}
+                  </td>
                 </tr>
               ))}
             </tbody>
@@ -238,7 +252,9 @@ export function ComplianceReport() {
 
           <H2>Failing controls ({failing.length})</H2>
           {failing.length === 0 ? (
-            <p className='text-zinc-600'>No automated controls are failing.</p>
+            <p className='text-zinc-600'>
+              None of the assessed controls are failing.
+            </p>
           ) : (
             <table className='w-full border-collapse'>
               <thead>

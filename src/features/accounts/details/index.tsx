@@ -18,12 +18,14 @@ import {
   Unplug,
 } from 'lucide-react'
 import { toast } from 'sonner'
+import { useCan } from '@/stores/auth-store'
+import { DEMO_FEATURES } from '@/lib/api/client'
 import {
   countBySeverity,
   startAccountScan,
   testAccountConnection,
 } from '@/lib/api/cspm-api'
-import { cspmQueries } from '@/lib/api/queries'
+import { cspmQueries, isActiveScan } from '@/lib/api/queries'
 import { ENVIRONMENT_LABELS, regionName } from '@/lib/aws'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
@@ -67,13 +69,15 @@ const isOpen = (status: string) => status === 'open' || status === 'in_progress'
 
 export function AccountDetails({ accountId }: { accountId: string }) {
   const queryClient = useQueryClient()
+  const canManage = useCan('accounts:manage')
+  const canScan = useCan('scans:run')
   const account = useQuery(cspmQueries.account(accountId))
   const scans = useQuery(cspmQueries.accountScans(accountId))
   const findings = useQuery(cspmQueries.findings())
   const [editOpen, setEditOpen] = useState(false)
   const [disconnectOpen, setDisconnectOpen] = useState(false)
 
-  const runningScan = scans.data?.find((s) => s.status === 'running')
+  const runningScan = scans.data?.find(isActiveScan)
 
   // When a scan finishes, refresh everything it may have changed
   const wasRunning = useRef(false)
@@ -83,8 +87,12 @@ export function AccountDetails({ accountId }: { accountId: string }) {
       queryClient.invalidateQueries({ queryKey: ['assets'] })
       queryClient.invalidateQueries({ queryKey: ['findings'] })
       queryClient.invalidateQueries({ queryKey: ['posture'] })
+      queryClient.invalidateQueries({ queryKey: ['compliance'] })
+      queryClient.invalidateQueries({ queryKey: ['alerts'] })
       const latest = scans.data?.[0]
       if (latest?.status === 'succeeded') toast.success('Scan complete')
+      if (latest?.status === 'partial')
+        toast.warning('Scan partly complete', { description: latest.error })
       if (latest?.status === 'failed')
         toast.error('Scan failed', { description: latest.error })
     }
@@ -187,59 +195,65 @@ export function AccountDetails({ accountId }: { accountId: string }) {
           )}
           {a && (
             <div className='flex items-center gap-2'>
-              <Button
-                variant='outline'
-                onClick={() => test.mutate()}
-                disabled={test.isPending}
-              >
-                {test.isPending ? (
-                  <Loader2 className='animate-spin' />
-                ) : (
-                  <PlugZap />
-                )}
-                Test connection
-              </Button>
-              <Button
-                onClick={() => scan.mutate()}
-                disabled={
-                  a.status !== 'connected' || !!runningScan || scan.isPending
-                }
-                title={
-                  a.status !== 'connected'
-                    ? 'Fix the connection before scanning'
-                    : undefined
-                }
-              >
-                {runningScan || scan.isPending ? (
-                  <Loader2 className='animate-spin' />
-                ) : (
-                  <Radar />
-                )}
-                {runningScan ? 'Scanning…' : 'Run scan'}
-              </Button>
-              <DropdownMenu modal={false}>
-                <DropdownMenuTrigger asChild>
-                  <Button
-                    variant='outline'
-                    size='icon'
-                    aria-label='More actions'
-                  >
-                    <MoreHorizontal />
-                  </Button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align='end'>
-                  <DropdownMenuItem onSelect={() => setEditOpen(true)}>
-                    <Pencil /> Edit settings
-                  </DropdownMenuItem>
-                  <DropdownMenuSeparator />
-                  <DropdownMenuItem
-                    variant='destructive'
-                    onSelect={() => setDisconnectOpen(true)}
-                  >
-                    <Unplug /> Disconnect
-                  </DropdownMenuItem>
-                </DropdownMenuContent>
-              </DropdownMenu>
+              {canManage && (
+                <Button
+                  variant='outline'
+                  onClick={() => test.mutate()}
+                  disabled={test.isPending}
+                >
+                  {test.isPending ? (
+                    <Loader2 className='animate-spin' />
+                  ) : (
+                    <PlugZap />
+                  )}
+                  Test connection
+                </Button>
+              )}
+              {canScan && (
+                <Button
+                  onClick={() => scan.mutate()}
+                  disabled={
+                    a.status !== 'connected' || !!runningScan || scan.isPending
+                  }
+                  title={
+                    a.status !== 'connected'
+                      ? 'Fix the connection before scanning'
+                      : undefined
+                  }
+                >
+                  {runningScan || scan.isPending ? (
+                    <Loader2 className='animate-spin' />
+                  ) : (
+                    <Radar />
+                  )}
+                  {runningScan ? 'Scanning…' : 'Run scan'}
+                </Button>
+              )}
+              {canManage && (
+                <DropdownMenu modal={false}>
+                  <DropdownMenuTrigger asChild>
+                    <Button
+                      variant='outline'
+                      size='icon'
+                      aria-label='More actions'
+                    >
+                      <MoreHorizontal />
+                    </Button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align='end'>
+                    <DropdownMenuItem onSelect={() => setEditOpen(true)}>
+                      <Pencil /> Edit settings
+                    </DropdownMenuItem>
+                    <DropdownMenuSeparator />
+                    <DropdownMenuItem
+                      variant='destructive'
+                      onSelect={() => setDisconnectOpen(true)}
+                    >
+                      <Unplug /> Disconnect
+                    </DropdownMenuItem>
+                  </DropdownMenuContent>
+                </DropdownMenu>
+              )}
             </div>
           )}
         </div>
@@ -276,7 +290,11 @@ export function AccountDetails({ accountId }: { accountId: string }) {
         {runningScan && (
           <Alert className='mb-6'>
             <Loader2 className='animate-spin' />
-            <AlertTitle>Scan in progress</AlertTitle>
+            <AlertTitle>
+              {runningScan.status === 'queued'
+                ? 'Scan queued'
+                : 'Scan in progress'}
+            </AlertTitle>
             <AlertDescription>
               Started{' '}
               {formatDistanceToNow(new Date(runningScan.startedAt), {
@@ -425,7 +443,7 @@ export function AccountDetails({ accountId }: { accountId: string }) {
             </CardContent>
           </Card>
 
-          {a && <AutoFixCard account={a} />}
+          {a && DEMO_FEATURES && <AutoFixCard account={a} />}
 
           <Card className='lg:col-span-2'>
             <CardHeader>

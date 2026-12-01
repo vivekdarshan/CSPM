@@ -13,6 +13,7 @@ import {
   TrendingUp,
 } from 'lucide-react'
 import { toast } from 'sonner'
+import { useCan } from '@/stores/auth-store'
 import { startScan } from '@/lib/api/cspm-api'
 import { cspmQueries } from '@/lib/api/queries'
 import { postureGrade } from '@/lib/posture'
@@ -39,6 +40,7 @@ import { TopRisks } from './components/top-risks'
 
 export function Dashboard() {
   const queryClient = useQueryClient()
+  const canScan = useCan('scans:run')
   const summary = useQuery(cspmQueries.postureSummary())
   const trend = useQuery(cspmQueries.findingsTrend())
   const findings = useQuery(cspmQueries.findings())
@@ -78,14 +80,19 @@ export function Dashboard() {
             )
           }
           actions={
-            <Button onClick={() => scan.mutate()} disabled={scan.isPending}>
-              {scan.isPending ? (
-                <Loader2 className='animate-spin' />
-              ) : (
-                <RefreshCw />
-              )}
-              Run scan
-            </Button>
+            canScan && (
+              <Button
+                onClick={() => scan.mutate()}
+                disabled={scan.isPending || !s?.connectedAccounts}
+              >
+                {scan.isPending ? (
+                  <Loader2 className='animate-spin' />
+                ) : (
+                  <RefreshCw />
+                )}
+                Run scan
+              </Button>
+            )
           }
         />
 
@@ -143,6 +150,8 @@ export function Dashboard() {
                   <span className='text-destructive font-medium'>
                     {s.totalAccounts - s.connectedAccounts} need attention
                   </span>
+                ) : s?.totalAccounts === 0 ? (
+                  'None connected yet'
                 ) : (
                   'All connected'
                 )
@@ -160,7 +169,11 @@ export function Dashboard() {
                 </CardDescription>
               </CardHeader>
               <CardContent>
-                {s ? (
+                {s && s.score === null ? (
+                  <p className='text-muted-foreground text-sm'>
+                    Connect an account and run a scan to see your score.
+                  </p>
+                ) : s && s.score !== null ? (
                   <div className='flex flex-col items-center gap-6 sm:flex-row sm:items-center'>
                     <div className='flex flex-col items-center gap-2'>
                       <PostureScoreRing score={s.score} />
