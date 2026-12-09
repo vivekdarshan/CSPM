@@ -48,6 +48,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { CopyField } from '@/components/cspm/copy-button'
 import { EmptyState } from '@/components/cspm/empty-state'
 import { ProviderIcon } from '@/components/cspm/provider-icon'
+import { ScanStatusCard } from '@/components/cspm/scan-status-card'
 import { SeverityBreakdown } from '@/components/cspm/severity-breakdown'
 import { StatCard } from '@/components/cspm/stat-card'
 import { StatusBadge } from '@/components/cspm/status-badge'
@@ -287,22 +288,12 @@ export function AccountDetails({ accountId }: { accountId: string }) {
             </AlertDescription>
           </Alert>
         )}
-        {runningScan && (
-          <Alert className='mb-6'>
-            <Loader2 className='animate-spin' />
-            <AlertTitle>
-              {runningScan.status === 'queued'
-                ? 'Scan queued'
-                : 'Scan in progress'}
-            </AlertTitle>
-            <AlertDescription>
-              Started{' '}
-              {formatDistanceToNow(new Date(runningScan.startedAt), {
-                addSuffix: true,
-              })}
-              . This page updates when it finishes.
-            </AlertDescription>
-          </Alert>
+        {runningScan && a && (
+          <ScanStatusCard
+            run={runningScan}
+            accountName={a.name}
+            className='mb-6'
+          />
         )}
 
         {/* Stats */}

@@ -77,6 +77,9 @@ export type ScanRun = View<Schemas['ScanRunOut']> & {
 
 export type ScanStatus = ScanRun['status']
 
+/** Live progress, estimated from finished steps. */
+export type ScanProgress = ScanRun['progress']
+
 export interface SecurityGroupRule {
   /** tcp, udp, icmp, all, or a protocol number */
   protocol: string

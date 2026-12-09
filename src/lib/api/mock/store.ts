@@ -29,11 +29,17 @@ import {
   CIS_AWS_FRAMEWORK,
   CIS_AWS_SECTIONS,
 } from './cis-aws'
-import { mockAccounts, mockAssets, mockFindings, mockScanRuns } from './data'
+import {
+  type MockScanRun,
+  mockAccounts,
+  mockAssets,
+  mockFindings,
+  mockScanRuns,
+} from './data'
 
 /** Example account ID from the AWS docs; a real backend returns its own. */
 const MOCK_PRINCIPAL_ACCOUNT_ID = '111122223333'
-const SCAN_DURATION_MS = 5000
+const SCAN_DURATION_MS = 12_000
 
 const isOpen = (f: Finding) => f.status === 'open' || f.status === 'in_progress'
 
@@ -199,10 +205,74 @@ export function disconnectAccount(id: string) {
   removeWhere(mockScanRuns, (s) => s.accountId === id)
 }
 
+/**
+ * Demo progress, worked out from how long the scan has been running. The real
+ * API reports the steps the scanner has actually finished.
+ */
+function withProgress(run: MockScanRun): ScanRun {
+  const account = mockAccounts.find((a) => a.id === run.accountId)
+  if (run.status !== 'running') {
+    return {
+      ...run,
+      progress: {
+        phase: 'finished',
+        percent: 100,
+        resourcesDiscovered: run.assetsScanned,
+        findingsDetected: run.findingsFound,
+        stalled: false,
+      },
+    }
+  }
+  const share = Math.min(
+    (Date.now() - new Date(run.startedAt).getTime()) / SCAN_DURATION_MS,
+    1
+  )
+  const scopesTotal = 5 + 4 * (account?.regions.length ?? 1)
+  const resources = Math.max(account?.assetCount ?? 0, 3)
+  const checksTotal = Math.round(resources * 1.6)
+  const findings = account?.openFindingCount ?? 0
+  const discovering = Math.min(share / 0.75, 1)
+  const evaluating = Math.max(0, Math.min((share - 0.75) / 0.2, 1))
+  const phase =
+    share < 0.05
+      ? 'connecting'
+      : share < 0.75
+        ? 'discovering'
+        : share < 0.95
+          ? 'evaluating'
+          : 'saving'
+  return {
+    ...run,
+    progress: {
+      phase,
+      percent: Math.min(Math.round(share * 99), 99),
+      scopesDone: Math.round(scopesTotal * discovering),
+      scopesTotal,
+      resourcesDiscovered: Math.round(resources * discovering),
+      checksEvaluated: evaluating ? Math.round(checksTotal * evaluating) : null,
+      checksTotal: evaluating ? checksTotal : null,
+      findingsDetected: evaluating ? Math.round(findings * evaluating) : null,
+      updatedAt: new Date().toISOString(),
+      stalled: false,
+    },
+  }
+}
+
 export function getScanRuns(accountId: string): ScanRun[] {
   return mockScanRuns
     .filter((s) => s.accountId === accountId)
     .sort((a, b) => b.startedAt.localeCompare(a.startedAt))
+    .map(withProgress)
+}
+
+export function getActiveScans(): ScanRun[] {
+  return mockScanRuns.filter((s) => s.status === 'running').map(withProgress)
+}
+
+export function getScan(id: string): ScanRun {
+  const run = mockScanRuns.find((s) => s.id === id)
+  if (!run) throw new Error('Scan not found')
+  return withProgress(run)
 }
 
 /** A first scan of a new account discovers a few starter resources. */
@@ -277,7 +347,7 @@ function discoverStarterAssets(account: CloudAccount) {
   mockAssets.push(...assets)
 }
 
-function finishScan(run: ScanRun) {
+function finishScan(run: MockScanRun) {
   const account = mockAccounts.find((a) => a.id === run.accountId)
   if (!account) return // disconnected mid-scan
   run.finishedAt = new Date().toISOString()
@@ -310,9 +380,9 @@ export function startAccountScan(
   const running = mockScanRuns.find(
     (s) => s.accountId === accountId && s.status === 'running'
   )
-  if (running) return running
+  if (running) return withProgress(running)
 
-  const run: ScanRun = {
+  const run: MockScanRun = {
     id: `scan-${randomHex(6)}`,
     accountId,
     trigger,
@@ -324,7 +394,7 @@ export function startAccountScan(
   }
   mockScanRuns.push(run)
   setTimeout(() => finishScan(run), SCAN_DURATION_MS)
-  return run
+  return withProgress(run)
 }
 
 export function startAllScans(): ScanRun[] {

@@ -137,6 +137,19 @@ export async function startScan(): Promise<ScanRun[]> {
   return (await http.post<ScanRun[]>('/scans')).data
 }
 
+/** Queued and running scans in every account. */
+export async function getActiveScans(): Promise<ScanRun[]> {
+  if (USE_MOCK_API) return mockDelay(mockStore.getActiveScans(), 150)
+  return getAll<ScanRun>('/scans?active=true')
+}
+
+/** The job-status API: one scan's state and live progress. */
+export async function getScan(id: string): Promise<ScanRun> {
+  if (USE_MOCK_API)
+    return mockDelay(null, 150).then(() => mockStore.getScan(id))
+  return (await http.get<ScanRun>(`/scans/${id}`)).data
+}
+
 /* ----- Account onboarding (Phase 2) ----- */
 
 export async function getAccount(id: string): Promise<CloudAccount> {
