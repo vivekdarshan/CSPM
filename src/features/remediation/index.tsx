@@ -2,7 +2,6 @@ import { useState } from 'react'
 import { formatDistanceToNow, subDays } from 'date-fns'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, getRouteApi } from '@tanstack/react-router'
-import { APP_CONFIG } from '@/config/app'
 import { type Finding, type RemediationAction } from '@/types/cspm'
 import {
   CheckCircle2,
@@ -40,34 +39,14 @@ import { SeverityBadge } from '@/components/cspm/severity-badge'
 import { AppHeader } from '@/components/layout/app-header'
 import { Main } from '@/components/layout/main'
 import { RequestFixDialog } from './components/auto-fix-panel'
+import { FixStatus } from './fix-status'
 
 const route = getRouteApi('/_authenticated/remediation/')
 
 type Tab = 'approval' | 'active' | 'ready' | 'history'
 
 export function Remediation() {
-  return DEMO_FEATURES ? <AutomaticFixes /> : <FixesUnavailable />
-}
-
-function FixesUnavailable() {
-  return (
-    <>
-      <AppHeader />
-      <Main>
-        <PageHeading title='Remediation' />
-        <EmptyState
-          icon={Hammer}
-          title="Automatic fixes aren't available yet"
-          description={`${APP_CONFIG.name} has read-only access, so it can't change anything in your AWS accounts. Each finding explains how to fix it yourself. The next scan checks the result.`}
-          action={
-            <Button asChild>
-              <Link to='/findings'>View findings</Link>
-            </Button>
-          }
-        />
-      </Main>
-    </>
-  )
+  return DEMO_FEATURES ? <AutomaticFixes /> : <FixStatus />
 }
 
 function AutomaticFixes() {

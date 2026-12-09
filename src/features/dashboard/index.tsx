@@ -35,6 +35,7 @@ import { StatCard } from '@/components/cspm/stat-card'
 import { AppHeader } from '@/components/layout/app-header'
 import { Main } from '@/components/layout/main'
 import { AccountSummary } from './components/account-summary'
+import { ActiveScans } from './components/active-scans'
 import { FindingsTrendChart } from './components/findings-trend-chart'
 import { TopRisks } from './components/top-risks'
 
@@ -97,6 +98,8 @@ export function Dashboard() {
         />
 
         <div className='space-y-4'>
+          <ActiveScans />
+
           {/* ===== Key numbers ===== */}
           <div className='grid gap-4 sm:grid-cols-2 lg:grid-cols-4'>
             <StatCard

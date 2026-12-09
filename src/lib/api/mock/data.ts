@@ -612,8 +612,11 @@ export const mockFindingsTrend: FindingsTrendPoint[] = Array.from(
  * Scan history: one scheduled scan a day per account. Shared Services has
  * been failing since its role's trust policy changed.
  */
-export const mockScanRuns: ScanRun[] = mockAccounts.flatMap((account) =>
-  Array.from({ length: 7 }, (_, day): ScanRun => {
+/** Progress is worked out when a scan is read (see store.ts). */
+export type MockScanRun = Omit<ScanRun, 'progress'>
+
+export const mockScanRuns: MockScanRun[] = mockAccounts.flatMap((account) =>
+  Array.from({ length: 7 }, (_, day): MockScanRun => {
     // Shared Services: four failed runs, then successes from 4 days ago
     const failing = account.status === 'error' && day < 4
     const hoursBack =

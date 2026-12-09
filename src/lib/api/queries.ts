@@ -6,6 +6,7 @@ import {
   getAlerts,
   getCompliance,
   getAccountScans,
+  getActiveScans,
   getAccounts,
   getAsset,
   getAssets,
@@ -42,6 +43,13 @@ export const cspmQueries = {
       // Poll while a scan is queued or running so its result appears on its own
       refetchInterval: (query) =>
         query.state.data?.some(isActiveScan) ? 2000 : false,
+    }),
+  /** Polls quickly while anything is scanning, and slowly otherwise. */
+  activeScans: () =>
+    queryOptions({
+      queryKey: ['scans', 'active'],
+      queryFn: getActiveScans,
+      refetchInterval: (query) => (query.state.data?.length ? 2000 : 15_000),
     }),
   assets: () => queryOptions({ queryKey: ['assets'], queryFn: getAssets }),
   asset: (id: string) =>

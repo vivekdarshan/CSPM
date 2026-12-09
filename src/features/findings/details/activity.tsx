@@ -7,6 +7,7 @@ import {
   PlayCircle,
   Radar,
   RotateCcw,
+  Trash2,
 } from 'lucide-react'
 import { SUPPRESSION_REASONS } from '@/lib/findings'
 
@@ -17,6 +18,8 @@ function describe(e: FindingEvent): { icon: React.ElementType; text: string } {
       text: e.note ? 'Reopened by scan' : 'Detected by scan',
     }
   }
+  if (e.type === 'resource_removed')
+    return { icon: Trash2, text: 'Resolved: the resource was deleted' }
   if (e.type === 'resolved_by_scan')
     return { icon: CheckCircle2, text: 'Resolved: scan confirmed the fix' }
   switch (e.status) {

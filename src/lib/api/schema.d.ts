@@ -400,13 +400,37 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /**
+         * List Scans
+         * @description Scans across every account, newest first. Poll this for progress.
+         */
+        get: operations["list_scans"];
         put?: never;
         /**
          * Start All Scans
          * @description Queue a scan of every connected account.
          */
         post: operations["start_all_scans"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/scans/{scan_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Scan
+         * @description The job-status API: a scan's state and live progress.
+         */
+        get: operations["get_scan"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -1059,7 +1083,7 @@ export interface components {
              * Type
              * @enum {string}
              */
-            type: "detected" | "status_changed" | "resolved_by_scan";
+            type: "detected" | "status_changed" | "resolved_by_scan" | "resource_removed";
             /** Status */
             status: ("open" | "in_progress" | "resolved" | "suppressed") | null;
             /** Reason */
@@ -1495,6 +1519,44 @@ export interface components {
             /** Permissions */
             permissions: string[];
         };
+        /**
+         * ScanProgress
+         * @description Estimated from finished steps, not from time. Counts are null until known.
+         */
+        ScanProgress: {
+            /**
+             * Phase
+             * @enum {string}
+             */
+            phase: "queued" | "connecting" | "discovering" | "evaluating" | "saving" | "finished";
+            /** Percent */
+            percent: number;
+            /**
+             * Scopesdone
+             * @description Service and region lists read
+             */
+            scopesDone: number | null;
+            /** Scopestotal */
+            scopesTotal: number | null;
+            /** Resourcesdiscovered */
+            resourcesDiscovered: number | null;
+            /** Checksevaluated */
+            checksEvaluated: number | null;
+            /** Checkstotal */
+            checksTotal: number | null;
+            /**
+             * Findingsdetected
+             * @description Checks that failed in this scan
+             */
+            findingsDetected: number | null;
+            /** Updatedat */
+            updatedAt: string | null;
+            /**
+             * Stalled
+             * @description The worker stopped reporting. Another one resumes it when its lease ends.
+             */
+            stalled: boolean;
+        };
         /** ScanRunOut */
         ScanRunOut: {
             /**
@@ -1531,6 +1593,7 @@ export interface components {
             findingsFound: number | null;
             /** Error */
             error: string | null;
+            progress: components["schemas"]["ScanProgress"];
         };
         /** SessionOut */
         SessionOut: {
@@ -3377,6 +3440,76 @@ export interface operations {
             };
         };
     };
+    list_scans: {
+        parameters: {
+            query?: {
+                /** @description Only queued and running scans */
+                active?: boolean;
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Page_ScanRunOut_"];
+                };
+            };
+            /** @description Not signed in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not allowed for your role */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Invalid request */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     start_all_scans: {
         parameters: {
             query?: never;
@@ -3393,6 +3526,73 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ScanRunOut"][];
+                };
+            };
+            /** @description Not signed in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not allowed for your role */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Invalid request */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    get_scan: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                scan_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScanRunOut"];
                 };
             };
             /** @description Not signed in */

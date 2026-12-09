@@ -60,6 +60,8 @@ To go back to the demo, set `VITE_USE_MOCK_API=true`.
 
 - **Types:** `src/lib/api/schema.d.ts` is generated from the API's OpenAPI file. Don't edit it. After an API change, run `pnpm api:types`.
 - **Sign-in:** the access token is only kept in memory. After a reload, an HttpOnly cookie is used to get a new one.
+- **Scan status:** the dashboard and account pages show each running scan's live progress. They poll the API's job-status endpoints.
+- **Remediation:** tracks each finding as to fix, being fixed, fixed (confirmed by a scan) or accepted risk. A deleted resource isn't counted as fixed.
 - **Roles:** the screens hide actions your role can't use. The API enforces permissions on every request.
 - **Demo only:** automatic fixes, and alert rules and channels. The API doesn't support them yet, so they're hidden when you use it.
 
